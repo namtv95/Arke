@@ -305,6 +305,8 @@ menu_entries! {
         entry("secure", Icon::Globe, &["sidebar.require_secure"]).row_only() => {}
         entry("terminal", Icon::Terminal, &["menu.open_terminal"]) => {
             C::OpenTerminal => row("terminal").verbs(&[WINDOWS_TERMINAL]).local(),
+            // The Command Prompt in the folder, beside Windows Terminal.
+            C::OpenTerminalCmd => plain().label("menu.open_terminal_cmd").local(),
         }
         entry("extract", Icon::Zip, &["menu.extract_here"]).row_only() => {
             C::ExtractToFolder => row("extract_to").label("menu.extract_to").no_glyph().local(),

@@ -58,8 +58,8 @@ struct BackdropHeld(Source);
 
 impl Global for BackdropHeld {}
 
-/// Background image covering the list paper, drawn underneath. `None` if unset.
-pub(super) fn layer(window: &mut Window, cx: &mut App) -> Option<impl IntoElement + use<>> {
+/// Background image covering the list paper (and Home's), drawn underneath. `None` if unset.
+pub(crate) fn layer(window: &mut Window, cx: &mut App) -> Option<impl IntoElement + use<>> {
     let Some((path, opacity)) = theme::backdrop() else {
         release(cx);
         return None;

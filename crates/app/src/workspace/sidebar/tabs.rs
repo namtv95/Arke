@@ -639,13 +639,13 @@ impl Sidebar {
             .cursor_pointer()
             // Slides from the old position after a reorder (the offset is relative).
             .relative()
-            // The active tab shares the paper surface with the list.
+            // The active tab in the accent color; the others on cards like the favorite tiles.
             .when(active, |d| {
                 // Drawn by the tab once its highlight has travelled here (#605).
                 let glide = &self.tabs_glide[usize::from(tabs.beside.is_some_and(|b| b < ix))];
                 d.when(!glide.moving(), |d| d.child(here_layer()))
                     .child(glide.mark(here_look()))
-                    .text_color(theme::text())
+                    .text_color(theme::on_signal())
             })
             // The tab the other side shows, the same way, quieter: it isn't the one in use.
             .when(beside, |d| {
@@ -676,15 +676,16 @@ impl Sidebar {
                         ),
                 )
             })
-            .when(!active && !beside, |d| {
+            // In the sidebar, the others on cards like the favorite tiles; on the strip on top, as
+            // the window's own tabs are.
+            .when(!active && !beside && !horizontal, |d| {
+                d.bg(theme::tile_card())
+                    .text_color(theme::text())
+                    .hover(|s| s.bg(theme::tile_card_hover()))
+            })
+            .when(!active && !beside && horizontal, |d| {
                 let lit = |s: gpui::StyleRefinement| s.bg(theme::wash()).text_color(theme::text());
-                d.text_color(theme::text_muted()).map(|d| {
-                    if horizontal {
-                        d.hover(lit)
-                    } else {
-                        d.group_hover(group.clone(), lit)
-                    }
-                })
+                d.text_color(theme::text_muted()).hover(lit)
             })
             // Dragging another tab over this one reorders live (workspace/tabdrag.rs); dropping on the right half
             // of the content area opens it side by side. Files dropped on a tab go into its current folder (#32).
@@ -736,7 +737,16 @@ impl Sidebar {
             let title = tab.titles.first().cloned().unwrap_or_default();
             // Home, Settings and Recycle Bin use their own page icon.
             let icon = if let Some(icon) = tab.page {
-                super::page_visual(icon)
+                svg()
+                    .path(icon.path())
+                    .size(theme::icon())
+                    .flex_none()
+                    .text_color(if active {
+                        theme::on_signal()
+                    } else {
+                        theme::text_muted()
+                    })
+                    .into_any_element()
             } else {
                 let custom = self.tab_icons(tab, cx).into_iter().next().flatten();
                 Self::tab_icon(tab, 0, custom)

@@ -183,6 +183,7 @@ pub(crate) use top_bar::{
 pub(crate) use bar_layout::edit_layout_button;
 pub(crate) use confirm::{ConfirmButton, ConfirmKeys, confirm_keys};
 // What the Properties window asks before and after a rename, as the list does.
+pub(crate) use backdrop::layer as backdrop_layer;
 pub(crate) use confirm::{admin_item, extension_changed};
 pub(crate) use conflicts::Answers;
 #[cfg(test)]

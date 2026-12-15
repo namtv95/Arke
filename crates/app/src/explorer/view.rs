@@ -352,6 +352,8 @@ impl Render for Explorer {
                     .rounded(theme::r_paper())
                     .bg(theme::paper())
                     .shadow(theme::elev_2())
+                    // The frame pattern is not drawn under the paper (`workspace/pattern.rs`).
+                    .children(crate::workspace::pattern::paper_mark())
                     .children(super::backdrop::layer(window, cx))
                     // Split view: the active side's paper is faintly tinted too, under its rows,
                     // beside its accent edge (D779).
@@ -663,6 +665,8 @@ impl Explorer {
                 .rounded(theme::r_paper())
                 .bg(theme::paper())
                 .shadow(theme::elev_2())
+                // The frame pattern is not drawn under the paper (`workspace/pattern.rs`).
+                .children(crate::workspace::pattern::paper_mark())
                 .children(contents)
                 .child(self.preview_resize_handle(true, cx))
                 // Drops land in the folder of the side it shows.

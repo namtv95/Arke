@@ -213,7 +213,8 @@ settings! {
         search_network_auto
         dav_redirects place_names favorite_names favorite_icons sidebar_collapsed
         sidebar_peek sidebar_peek_edge sidebar_follow
-        layout_tip_seen font font_weight text_size background_image background_opacity ui_scale sidebar_width
+        layout_tip_seen font font_weight text_size background_image background_opacity frame_pattern_image
+        frame_pattern_opacity tint_strength ui_scale sidebar_width
         sidebar_split show_hidden show_extensions show_thumbnails network_thumbnails status_marks
         tags_on tag_names
         sort_descending default_icon_size remember_folder_views keep_running open_folders_in_arke
@@ -233,7 +234,7 @@ settings! {
         onboarding_done onboarding_offered start_folder start_workspace new_tab_folder;
     lenient:
         tab_layout tab_strip_place new_tab last_tab density search_default theme dark_shade file_icons accent
-        tint material copy_path_style start_location sort_by folders default_view nav_scope
+        tint material frame_pattern copy_path_style start_location sort_by folders default_view nav_scope
         language drag_default update_channel_choice group_by;
     lists:
         pinned favorite_groups favorite_files search_network search_network_excluded

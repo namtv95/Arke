@@ -1383,9 +1383,7 @@ impl Workspace {
     }
 }
 
-/// Highlight for the active tab: a paper surface, lifted a little in the dark theme so it stands
-/// out from the frame (#1150); the selection's wash when the frame is the paper already (#576).
-/// Background and border are drawn on this layer, text above it. The tab changes at once; the
+/// Highlight for the active tab, in the accent color. Drawn on this layer, text above it. The tab changes at once; the
 /// highlight travels to it (`motion::Glide`, see [`here_look`]) and this layer is drawn once it
 /// is there.
 fn here_layer() -> AnyElement {
@@ -1395,11 +1393,11 @@ fn here_layer() -> AnyElement {
         .left_0()
         .size_full()
         .rounded(theme::r_8())
-        .bg(theme::here_fill())
-        // The outline goes inside: a shadow outside is cut off where a tile or a row touches the
-        // edge of the scrolling sidebar (#220).
-        .border_1()
-        .border_color(theme::here_line())
+        // The accent color, so the tab in front reads at a glance among the others on their cards
+        // (Arc's active tab), with a short, soft shadow: a longer one is cut off where a tab
+        // touches the edge of the scrolling sidebar (#220).
+        .bg(theme::signal())
+        .shadow(theme::here_lift())
         .into_any_element()
 }
 
@@ -1415,12 +1413,14 @@ fn beside_look() -> crate::motion::Look {
 /// How [`here_layer`] looks, for its highlight travelling between tiles and tabs.
 fn here_look() -> crate::motion::Look {
     crate::motion::Look {
-        fill: theme::here_fill(),
-        line: Some(theme::here_line()),
+        fill: theme::signal(),
+        line: None,
         radius: theme::r_8(),
     }
 }
 
+/// Windows is removing or dismounting `drive` (from the taskbar or another app): every window moves
+/// its tabs off it.
 /// A drive came or went: every window's sidebar reads its drives again (#330), the drives read
 /// once and the list shared by all panes of all windows.
 pub(crate) fn reload_places_everywhere(cx: &mut App) {

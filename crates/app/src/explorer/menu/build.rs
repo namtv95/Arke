@@ -791,6 +791,7 @@ impl Explorer {
                     None,
                     C::OpenTerminal,
                 ),
+                item(t!("menu.open_terminal_cmd"), None, C::OpenTerminalCmd),
                 MenuEntry::Separator,
                 item(pin_label(pinned), None, C::TogglePin),
                 // The folder's own, as Alt+Enter with nothing selected; Windows' would open
@@ -882,6 +883,7 @@ impl Explorer {
                 None,
                 C::OpenTerminal,
             ));
+            entries.push(item(t!("menu.open_terminal_cmd"), None, C::OpenTerminalCmd));
         }
         let name = path
             .file_name()

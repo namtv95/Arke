@@ -221,6 +221,8 @@ pub(crate) enum MenuCommand {
     Redo,
     /// Open in terminal (the selected folder, or the current one).
     OpenTerminal,
+    /// The same with Command Prompt (cmd) instead of the default shell.
+    OpenTerminalCmd,
     /// Compress the selection into one zip.
     Compress,
     /// Move the selection into a new folder.
