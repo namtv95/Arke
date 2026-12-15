@@ -524,14 +524,16 @@ impl Sidebar {
                 .pr(theme::s_8())
                 .rounded(theme::r_8())
                 .cursor_pointer()
-                // Current location: neutral wash, drawn by the row once its highlight has
-                // travelled here (#605).
+                // Current location: a white pill in the light theme (Arc), the neutral wash in
+                // the dark one, drawn by the row once its highlight has travelled here (#605).
                 .when(here, |d| {
                     let glide = &self.places_glide;
-                    d.when(!glide.moving(), |d| d.bg(theme::selection()))
-                        .child(glide.mark(row_look()))
+                    d.when(!glide.moving(), |d| {
+                        d.bg(theme::sidebar_selection()).shadow(theme::card_lift())
+                    })
+                    .child(glide.mark(row_look()))
                 })
-                .when(!here, |d| d.hover(|s| s.bg(theme::wash())))
+                .when(!here, |d| d.hover(|s| s.bg(theme::sidebar_hover())))
                 .child(Self::tree_chevron(
                     Rc::clone(&shared),
                     depth,
@@ -739,7 +741,7 @@ impl Sidebar {
             .pr(theme::s_8())
             .rounded(theme::r_8())
             .cursor_pointer()
-            .hover(|s| s.bg(theme::wash()))
+            .hover(|s| s.bg(theme::sidebar_hover()))
             .child(div().size(theme::s_20()).flex_none())
             .child(path_icon(path, theme::icon()))
             .child(match renaming {
@@ -1715,10 +1717,10 @@ fn tree_label(label: String, space: Option<DriveSpace>) -> impl IntoElement {
         )
 }
 
-/// How the current folder's row looks in the tree: the neutral selection.
+/// How the current folder's row looks in the tree: [`theme::sidebar_selection`].
 fn row_look() -> crate::motion::Look {
     crate::motion::Look {
-        fill: theme::selection(),
+        fill: theme::sidebar_selection(),
         line: None,
         radius: theme::r_8(),
     }

@@ -489,7 +489,23 @@ impl Sidebar {
             .id("recycle-drop")
             .debug_selector(|| "recycle-drop".to_owned())
             .relative()
-            .child(self.render_recycle_row(indent, cx))
+            .child(self.render_recycle_row(indent, false, cx))
+            .with_file_drop(Workspace::recycle_drop_place(&self.workspace), cx)
+            .into_any_element()
+    }
+
+    /// The Recycle Bin above Settings at the sidebar's bottom: lined up with Settings, and
+    /// taking dropped files as in the list.
+    pub(super) fn render_recycle_footer(&self, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .id("recycle-drop")
+            .debug_selector(|| "recycle-drop".to_owned())
+            .relative()
+            .flex_none()
+            // Settings' own left and right edges (`render_settings_button`).
+            .ml(theme::s_12())
+            .mr(theme::s_8())
+            .child(self.render_recycle_row(false, true, cx))
             .with_file_drop(Workspace::recycle_drop_place(&self.workspace), cx)
             .into_any_element()
     }
@@ -497,7 +513,8 @@ impl Sidebar {
     /// The Recycle Bin's row. Click opens it here (Ctrl: new tab; middle click: a new tab
     /// behind). Its menu has its own commands, then the section's: hide it, move it among the
     /// sections (#1026).
-    fn render_recycle_row(&self, indent: bool, cx: &mut Context<Self>) -> AnyElement {
+    /// `footer`: drawn above Settings, lined up with it.
+    fn render_recycle_row(&self, indent: bool, footer: bool, cx: &mut Context<Self>) -> AnyElement {
         let open = self.props.recycle_open;
         let mut menu = vec![
             (
@@ -535,7 +552,7 @@ impl Sidebar {
             .flex()
             .flex_none()
             .items_center()
-            .gap(theme::s_4())
+            .gap(if footer { theme::s_8() } else { theme::s_4() })
             // Standing alone, its icon is where Home's and the headings' are (the row's 8 px);
             // under the favorites' list it makes room for the tree's chevron instead (#1028).
             .pl(if indent { theme::s_4() } else { theme::s_8() })
@@ -544,8 +561,8 @@ impl Sidebar {
             .cursor_pointer()
             // Shown in the active tab: marked like the current folder in the tree above.
             .relative()
-            .when(open, |d| d.bg(theme::selection()))
-            .when(!open, |d| d.hover(|s| s.bg(theme::wash())))
+            .when(open, |d| d.bg(theme::sidebar_selection()).shadow(theme::card_lift()))
+            .when(!open, |d| d.hover(|s| s.bg(theme::sidebar_hover())))
             // Same width as a tree chevron, so the icon lines up with the folders above.
             .when(indent, |d| d.child(div().size(theme::s_20()).flex_none()))
             .child(
@@ -561,7 +578,8 @@ impl Sidebar {
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .pl(theme::s_4())
+                    .when(!footer, |d| d.pl(theme::s_4()))
+                    .when(footer, |d| d.text_color(theme::text_muted()))
                     .child(t!("recycle.title").into_owned()),
             )
             .on_click(self.on_window(move |this, e: &ClickEvent, window, cx| {

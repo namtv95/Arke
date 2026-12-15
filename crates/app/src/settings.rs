@@ -424,6 +424,30 @@ pub(crate) enum Material {
     Solid,
 }
 
+/// A pattern repeated over the frame (the sidebar and the top bar), in the text's color, or a
+/// picture of the user's own, repeated.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum FramePattern {
+    #[default]
+    None,
+    Dots,
+    Grid,
+    Diagonal,
+    Crosshatch,
+    Checker,
+    /// A fine film grain of light and dark specks, like Arc's.
+    Grain,
+    /// `frame_pattern_image`, repeated.
+    Image,
+}
+
+/// The strengths Settings offers for the background tint, in percent.
+pub(crate) const TINT_STRENGTHS: [u8; 5] = [0, 25, 50, 75, 100];
+
+/// The strengths Settings offers for the frame pattern, in percent.
+pub(crate) const FRAME_PATTERN_OPACITIES: [u8; 5] = [5, 10, 15, 25, 40];
+
 /// Where a new window opens when no path is given.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1109,8 +1133,17 @@ pub(crate) struct Settings {
     pub(crate) layout_tip_seen: bool,
     pub(crate) accent: Accent,
     pub(crate) tint: Tint,
+    /// How much of the tint's own color the frame takes, in percent: 0 is the hue only, at the
+    /// theme's lightness (text reads as without a tint); 100 is the color as picked.
+    pub(crate) tint_strength: u8,
     /// Stored as `mica` plus `backdrop: "acrylic"` for Acrylic, see [`downgrade_material`].
     pub(crate) material: Material,
+    /// Pattern drawn over the frame (sidebar, top bar), never under the file list.
+    pub(crate) frame_pattern: FramePattern,
+    /// The picture [`FramePattern::Image`] repeats.
+    pub(crate) frame_pattern_image: Option<PathBuf>,
+    /// Strength of the frame pattern in percent ([`FRAME_PATTERN_OPACITIES`]).
+    pub(crate) frame_pattern_opacity: u8,
     /// UI font name; empty means default.
     pub(crate) font: String,
     /// Image drawn under the file list.
@@ -1409,7 +1442,11 @@ impl Default for Settings {
             theme: ThemeMode::default(),
             accent: Accent::default(),
             tint: Tint::default(),
+            tint_strength: 0,
             material: Material::default(),
+            frame_pattern: FramePattern::default(),
+            frame_pattern_image: None,
+            frame_pattern_opacity: 10,
             dark_shade: DarkShade::default(),
             sidebar_collapsed: false,
             sidebar_peek: false,

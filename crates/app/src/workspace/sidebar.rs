@@ -1122,13 +1122,18 @@ impl Sidebar {
             .map(Path::to_path_buf)
     }
 
-    /// The sidebar's bottom row, Settings.
+    /// The sidebar's bottom rows: the Recycle Bin (unless hidden), then Settings.
     pub(super) fn render_sidebar_footer(&self, cx: &mut Context<Self>) -> AnyElement {
+        let recycle = crate::settings::SettingsStore::try_global(cx).is_some_and(|s| {
+            let s = &s.read(cx).settings;
+            !s.is_hidden(crate::settings::SidebarSection::RecycleBin)
+        }) && !crate::layout::marks::on();
         div()
             .relative()
             .flex_none()
             .flex()
             .flex_col()
+            .when(recycle, |d| d.child(self.render_recycle_footer(cx)))
             .child(self.render_settings_button(cx))
             .into_any_element()
     }
@@ -1221,8 +1226,10 @@ fn here_layer() -> AnyElement {
         .size_full()
         .rounded(theme::r_8())
         .bg(theme::here_fill())
-        // The outline goes inside: a shadow outside is cut off where a tile or a row touches the
-        // edge of the scrolling sidebar (#220).
+        // A short, soft shadow in the light theme (Arc's active tab); kept short because a
+        // shadow outside is cut off where a tile or a row touches the edge of the scrolling
+        // sidebar (#220). The outline goes inside.
+        .shadow(theme::here_lift())
         .border_1()
         .border_color(theme::here_line())
         .into_any_element()
@@ -1233,6 +1240,29 @@ fn here_look() -> crate::motion::Look {
     crate::motion::Look {
         fill: theme::here_fill(),
         line: Some(theme::here_line()),
+        radius: theme::r_8(),
+    }
+}
+
+/// The active tab's highlight: the accent color, so the tab in front reads at a glance among
+/// the others on their cards. Drawn once its highlight has travelled there ([`tab_here_look`]).
+fn tab_here_layer() -> AnyElement {
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .rounded(theme::r_8())
+        .bg(theme::signal())
+        .shadow(theme::here_lift())
+        .into_any_element()
+}
+
+/// How [`tab_here_layer`] looks, for its highlight travelling between tabs.
+fn tab_here_look() -> crate::motion::Look {
+    crate::motion::Look {
+        fill: theme::signal(),
+        line: None,
         radius: theme::r_8(),
     }
 }

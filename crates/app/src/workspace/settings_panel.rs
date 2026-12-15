@@ -168,6 +168,8 @@ pub(crate) struct SettingsPanel {
     report_scrollbar: ScrollbarDrag,
     /// Accent hex input (`#RRGGBB`).
     accent_input: Entity<TextInput>,
+    /// Background tint hex input (`#RRGGBB`).
+    tint_input: Entity<TextInput>,
     /// Expanded cards.
     expanded: HashSet<&'static str>,
     /// Background image path input.
@@ -272,6 +274,7 @@ pub(crate) struct SettingsPanel {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Browse {
     BackgroundImage,
+    FramePatternImage,
     OpenWithProgram,
     ImportSettings,
 }
@@ -284,6 +287,15 @@ impl Browse {
                 t!("settings.filter_images"),
                 "*.png;*.jpg;*.jpeg;*.jfif;*.gif;*.bmp;*.webp;*.tif;*.tiff",
                 s.background_image
+                    .as_deref()
+                    .and_then(std::path::Path::parent)
+                    .map(PathBuf::from),
+            ),
+            Self::FramePatternImage => (
+                t!("settings.frame_pattern_pick_title"),
+                t!("settings.filter_images"),
+                "*.png;*.jpg;*.jpeg;*.jfif;*.gif;*.bmp;*.webp;*.tif;*.tiff",
+                s.frame_pattern_image
                     .as_deref()
                     .and_then(std::path::Path::parent)
                     .map(PathBuf::from),
@@ -656,6 +668,7 @@ impl Workspace {
     fn picked(&self, what: Browse, path: PathBuf, cx: &mut Context<Self>) {
         match what {
             Browse::BackgroundImage => set(cx, |s| s.background_image = Some(path)),
+            Browse::FramePatternImage => set(cx, |s| s.frame_pattern_image = Some(path)),
             Browse::OpenWithProgram => set(cx, |s| {
                 if !s.open_with_extra.contains(&path) {
                     s.open_with_extra.push(path);
@@ -791,6 +804,15 @@ impl SettingsPanel {
             input
         });
         subscriptions.push(cx.subscribe_in(&accent_input, window, Self::on_accent_input));
+        let tint_input = cx.new(|cx| {
+            let mut input = TextInput::new("#RRGGBB", cx).key_stop();
+            input.set_text(
+                appearance::tint_color(&settings).map_or_default(Accent::hex),
+                cx,
+            );
+            input
+        });
+        subscriptions.push(cx.subscribe_in(&tint_input, window, Self::on_tint_input));
         let image_input = cx.new(|cx| {
             let mut input =
                 TextInput::new(t!("settings.background_path").to_string(), cx).key_stop();
@@ -908,6 +930,7 @@ impl SettingsPanel {
             report_scroll: ScrollHandle::new(),
             report_scrollbar: ScrollbarDrag::default(),
             accent_input,
+            tint_input,
             // Everything starts collapsed to keep the page short, but a color of the user's own
             // shows its hue strip and code.
             expanded: if appearance::custom_accent(settings.accent) {
@@ -1627,6 +1650,8 @@ impl Render for SettingsPanel {
                     .rounded(theme::r_paper())
                     .bg(theme::paper())
                     .shadow(theme::elev_2())
+                    // The frame pattern is not drawn under the paper (`workspace/pattern.rs`).
+                    .children(crate::workspace::pattern::paper_mark())
                     .overflow_hidden()
                     .child(
                         div().w_full().flex_1().min_h_0().flex().child(nav).child(

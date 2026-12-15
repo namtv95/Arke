@@ -34,6 +34,7 @@ pub(crate) fn apply_theme(window: &mut Window, cx: &mut App) {
     theme::set_dark_gray(look.dark_shade == crate::settings::DarkShade::Gray);
     theme::set_sidebar_collapsed(look.sidebar_collapsed);
     theme::set_accent(accent);
+    theme::set_tint_strength(u32::from(look.tint_strength));
     theme::set_tint(match look.tint {
         crate::settings::Tint::None
         | crate::settings::Tint::Paper
@@ -45,6 +46,9 @@ pub(crate) fn apply_theme(window: &mut Window, cx: &mut App) {
     theme::set_frame_paper(look.tint == crate::settings::Tint::Paper);
     // The file list in pure white in the light theme.
     theme::set_white_paper(look.tint == crate::settings::Tint::White);
+    if super::pattern::set(&look) {
+        window.refresh();
+    }
     crate::prefs::apply(&look, cx);
     theme::set_font(&look.font);
     theme::set_scale(look.ui_scale);

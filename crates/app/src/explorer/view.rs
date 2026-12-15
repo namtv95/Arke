@@ -14,8 +14,8 @@ use std::rc::Rc;
 
 use arke_core::SortColumn;
 use gpui::{
-    AnyElement, App, Context, Global, MouseButton, MouseDownEvent, MouseUpEvent,
-    NavigationDirection, Pixels, Window, div, prelude::*, px,
+    AnyElement, Context, MouseButton, MouseDownEvent, MouseUpEvent, NavigationDirection, Pixels,
+    Window, div, prelude::*, px,
 };
 
 use super::drop_policy::Role;
@@ -337,7 +337,9 @@ impl Render for Explorer {
                     .rounded(theme::r_paper())
                     .bg(theme::paper())
                     .shadow(theme::elev_2())
-                    .children(backdrop_layer(cx))
+                    // The frame pattern is not drawn under the paper (`workspace/pattern.rs`).
+                    .children(crate::workspace::pattern::paper_mark())
+                    .children(backdrop_layer())
                     // Split view: the active side's paper is faintly tinted too, under its rows,
                     // beside its accent edge (D779).
                     .children((self.pane.split && self.pane.active).then(active_tint))
@@ -644,6 +646,8 @@ impl Explorer {
                 .rounded(theme::r_paper())
                 .bg(theme::paper())
                 .shadow(theme::elev_2())
+                // The frame pattern is not drawn under the paper (`workspace/pattern.rs`).
+                .children(crate::workspace::pattern::paper_mark())
                 .children(contents)
                 .child(self.preview_resize_handle(true, cx))
                 // Drops land in the folder of the side it shows.
@@ -681,58 +685,50 @@ impl Explorer {
     }
 }
 
-/// Background image covering the list paper, drawn underneath (gpui reads and decodes it in the
-/// background). None if unset.
-fn backdrop_layer(cx: &mut App) -> Option<impl IntoElement> {
+/// Background image covering the list paper (and Home's), drawn underneath; read and scaled down
+/// in the background (`crate::backdrop`). None if unset.
+pub(crate) fn backdrop_layer() -> Option<impl IntoElement> {
     let (path, opacity) = theme::backdrop()?;
-    // The first frame it is drawn in (again, after it was dropped): from now on it is held in
-    // memory and can be given back.
-    if !cx.has_global::<BackdropHeld>() {
-        cx.set_global(BackdropHeld);
-        crate::droppable::register(cx, "background image", drop_backdrop);
-    }
+    // Painted on a canvas the paper's size rather than with `img`: GPUI's image takes the
+    // picture's aspect ratio for its height, so a picture of another shape ran past the paper
+    // and its bottom corners were cut square by the paper's (square) clip.
+    let picture = gpui::canvas(
+        |_, _, _| {},
+        move |bounds, (), window, cx| {
+            // Big enough for the screen the window is on, in its own pixels.
+            let scale = window.scale_factor();
+            let screen = window.display(cx).map_or((2560, 1440), |display| {
+                let size = display.bounds().size;
+                (
+                    (f32::from(size.width) * scale).round() as u32,
+                    (f32::from(size.height) * scale).round() as u32,
+                )
+            });
+            let Some(image) = crate::backdrop::picture(&path, screen, cx) else {
+                return;
+            };
+            if image.frame_count() == 0 {
+                return;
+            }
+            let cover = gpui::ObjectFit::Cover.get_bounds(bounds, image.size(0));
+            let radius = theme::r_paper();
+            if let Err(err) =
+                window.paint_image(bounds, cover, gpui::Corners::all(radius), image, 0, false)
+            {
+                log::warn!("background image: {err}");
+            }
+        },
+    )
+    .size_full();
     Some(
         div()
             .absolute()
             .top_0()
             .left_0()
             .size_full()
-            .rounded(theme::r_paper())
-            .overflow_hidden()
             .opacity(opacity)
-            .child(
-                gpui::img(path)
-                    .size_full()
-                    .object_fit(gpui::ObjectFit::Cover),
-            ),
+            .child(picture),
     )
-}
-
-/// Present while the background image is held in memory: drawn since the app started or since it
-/// was last dropped. Tells [`drop_backdrop`] there is something to free, and that asking GPUI for
-/// the image now would not start a decode nobody wants.
-struct BackdropHeld;
-
-impl Global for BackdropHeld {}
-
-/// Gives back the background image's pixels and its copies in the windows' GPU memory, once no
-/// window is left to draw it (`crate::droppable`). Open windows keep it: dropping it under them
-/// would show an empty paper until it was decoded again, and a minimized one is restored to it. The
-/// next window decodes it again.
-fn drop_backdrop(cx: &mut App, _reason: crate::droppable::Reason) {
-    if !cx.has_global::<BackdropHeld>() || !cx.windows().is_empty() {
-        return;
-    }
-    cx.remove_global::<BackdropHeld>();
-    let Some((path, _)) = theme::backdrop() else {
-        return;
-    };
-    let resource = gpui::Resource::from(path);
-    // Already loaded here (the flag above says it was drawn), so this starts nothing.
-    if let Some(Ok(image)) = cx.fetch_asset::<gpui::ImgResourceLoader>(&resource) {
-        crate::media::drop_image_later(image, cx);
-    }
-    cx.remove_asset::<gpui::ImgResourceLoader>(&resource);
 }
 
 impl Explorer {

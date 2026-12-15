@@ -298,6 +298,8 @@ impl Workspace {
                         .rounded(theme::r_paper())
                         .bg(theme::paper())
                         .shadow(theme::elev_2())
+                        // The frame pattern is not drawn under the paper (`workspace/pattern.rs`).
+                        .children(crate::workspace::pattern::paper_mark())
                         .overflow_hidden()
                         .children(search_row)
                         .child(div().flex().flex_1().min_h_0().child(page.view.clone())),

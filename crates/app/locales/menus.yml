@@ -391,6 +391,22 @@ menu.open_terminal:
   it: Apri nel Terminale
   pl: Otwórz w terminalu
   uk: Відкрити в терміналі
+menu.open_terminal_cmd:
+  en: "Open in Terminal (CMD)"
+  zh-TW: "在終端機開啟 (CMD)"
+  zh-CN: "在终端中打开 (CMD)"
+  de: "In Terminal öffnen (CMD)"
+  es: "Abrir en Terminal (CMD)"
+  pt-BR: "Abrir no Terminal (CMD)"
+  ja: "ターミナルで開く (CMD)"
+  ru: "Открыть в Терминале (CMD)"
+  fr: "Ouvrir dans Terminal (CMD)"
+  ko: "터미널에서 열기 (CMD)"
+  th: "เปิดใน Terminal (CMD)"
+  vi: "Mở trong Terminal (CMD)"
+  it: "Apri nel Terminale (CMD)"
+  pl: "Otwórz w terminalu (CMD)"
+  uk: "Відкрити в терміналі (CMD)"
 menu.fit_column:
   en: Size column to fit
   zh-TW: 調整此欄寬度以符合內容

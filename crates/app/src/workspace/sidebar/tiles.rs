@@ -57,9 +57,19 @@ fn tile_snap(
 /// How much bigger a dragged tile is drawn under the pointer than in its slot: lifted off the grid.
 pub(in crate::workspace) const TILE_LIFT: f32 = 1.1;
 
-/// A favorite tile's height: the large ones (three a row) are taller.
+/// A favorite card's height (icon only, like Arc's pinned tabs): the large ones (three a row)
+/// are taller.
 pub(super) fn tile_height(large: bool) -> Pixels {
-    theme::scaled_px(if large { 56. } else { 48. })
+    if large {
+        theme::scaled_px(46.)
+    } else {
+        theme::scaled_px(42.)
+    }
+}
+
+/// Room under the cards, before the row after them.
+fn tiles_after() -> Pixels {
+    theme::s_8()
 }
 
 /// A favorite tile's icon size: the large ones have the larger icon.
@@ -91,7 +101,7 @@ impl Sidebar {
             0.
         } else {
             let rows = rows as f32;
-            rows * f32::from(tile_height(large)) + (rows - 1.) * f32::from(theme::s_4())
+            rows * f32::from(tile_height(large)) + (rows - 1.) * f32::from(theme::tile_gap())
         };
         let Some(was) = self.grid_height.replace(Some(height)) else {
             return;
@@ -116,7 +126,7 @@ impl Sidebar {
     /// A tile's size in the grid.
     pub(super) fn tile_size(&self, layout: TileLayout) -> gpui::Size<Pixels> {
         let per_row = layout.per_row() as f32;
-        let gap = f32::from(theme::s_4());
+        let gap = f32::from(theme::tile_gap());
         let width = (f32::from(self.places_width()) - gap * (per_row - 1.)) / per_row;
         gpui::size(px(width), tile_height(layout.large()))
     }
@@ -155,9 +165,13 @@ impl Sidebar {
         let view_top = f32::from(view.top());
         let Some(top) = tile_snap(
             view_top - f32::from(scroll.offset().y),
-            (f32::from(tiles.top()), f32::from(tiles.bottom())),
+            // The grid's rows, without the room under it.
+            (
+                f32::from(tiles.top()),
+                f32::from(tiles.bottom() - tiles_after()),
+            ),
             self.tile_rows.get(),
-            f32::from(theme::s_4()),
+            f32::from(theme::tile_gap()),
             (f32::from(here.top()), f32::from(here.bottom())),
             f32::from(view.size.height),
             view_top + f32::from(scroll.max_offset().y),
@@ -264,7 +278,7 @@ impl Sidebar {
             .items_center()
             .justify_center()
             .gap(if large { theme::s_4() } else { theme::s_2() })
-            .rounded(theme::r_8())
+            .rounded(theme::r_tile())
             .cursor_pointer()
             .text_size(theme::fs_12())
             .when(here, |d| {
@@ -275,13 +289,17 @@ impl Sidebar {
                     .child(glide.mark(here_look()))
                     .text_color(theme::text())
             })
-            // No background by default (six gray tiles look heavy), only on hover. The current location gets the paper surface.
+            // Cards, like Arc's pinned tabs: each tile a deeper shade of the frame; the current
+            // location is the brighter highlight above.
             .when(!here, |d| {
-                d.text_color(theme::text_muted())
-                    .hover(|s| s.bg(theme::wash_strong()).text_color(theme::text()))
+                d.bg(theme::tile_card())
+                    .text_color(theme::text())
+                    .hover(|s| s.bg(theme::tile_card_hover()))
             })
             .child(glyph)
-            .child(name)
+            // The icon alone in the middle, as Arc's pinned tabs (the name is in the tooltip and
+            // read out); the rename box still shows while renaming.
+            .when(renamed, |d| d.child(name))
             .with_file_drop(drops, cx)
             // Drag to reorder (live, see `tile_drag_shell`) or onto the list below.
             .on_drag(dragged, move |dragged, grab, _, cx| {
@@ -436,8 +454,9 @@ impl Sidebar {
             )
             .grid()
             .grid_cols(u16::try_from(layout.per_row()).unwrap_or(3))
-            .gap(theme::s_4())
-            .rounded(theme::r_8())
+            .gap(theme::tile_gap())
+            .mb(tiles_after())
+            .rounded(theme::r_tile())
             .when(add_slot.is_some() || self.list_invites_tiles(cx), |d| {
                 d.bg(theme::signal_wash())
                     .child(div().absolute().debug_selector(|| "tiles-invite".to_owned()))
@@ -508,7 +527,7 @@ impl Sidebar {
         let per_row = u16::try_from(layout.per_row()).unwrap_or(3);
         let free = per_row - u16::try_from(drawn % usize::from(per_row)).unwrap_or(0);
         let cells = f32::from(free);
-        let room = self.tile_size(layout).width * cells + theme::s_4() * (cells - 1.)
+        let room = self.tile_size(layout).width * cells + theme::tile_gap() * (cells - 1.)
             - theme::s_4() * 3.
             - theme::icon_sm();
         let fits = cx
@@ -535,7 +554,7 @@ impl Sidebar {
                 .justify_center()
                 .gap(theme::s_4())
                 .px(theme::s_4())
-                .rounded(theme::r_8())
+                .rounded(theme::r_tile())
                 .border_1()
                 .border_dashed()
                 .border_color(if hot {
@@ -630,10 +649,10 @@ const fn last_row_fill(count: usize, per_row: usize) -> usize {
 /// Room for a tile's name when `per_row` tiles share a row `list` wide.
 fn tile_text_width(list: Pixels, per_row: usize) -> Pixels {
     let per_row = per_row as f32;
-    let gap = f32::from(theme::s_4());
+    let gap = f32::from(theme::tile_gap());
     let tile = (f32::from(list) - gap * (per_row - 1.)) / per_row;
     // The name's own padding, on both sides.
-    px(tile - gap * 2.)
+    px(tile - f32::from(theme::s_4()) * 2.)
 }
 
 #[cfg(test)]
@@ -682,15 +701,15 @@ mod tests {
         assert_eq!(per_row(232., 8), 3);
         assert_eq!(per_row(232., 12), 3);
         // Wide enough for four: whichever fills the last row more, four on a tie.
-        assert_eq!(per_row(284., 8), 4);
-        assert_eq!(per_row(284., 6), 3);
-        assert_eq!(per_row(364., 6), 3);
-        assert_eq!(per_row(364., 7), 4);
-        assert_eq!(per_row(364., 9), 3);
-        assert_eq!(per_row(364., 12), 4);
+        assert_eq!(per_row(302., 8), 4);
+        assert_eq!(per_row(302., 6), 3);
+        assert_eq!(per_row(382., 6), 3);
+        assert_eq!(per_row(382., 7), 4);
+        assert_eq!(per_row(382., 9), 3);
+        assert_eq!(per_row(382., 12), 4);
         // Dragged narrow: two.
         assert_eq!(per_row(170., 8), 2);
-        assert!(split_tiles(px(284.), 6).large());
-        assert!(!split_tiles(px(284.), 8).large());
+        assert!(split_tiles(px(302.), 6).large());
+        assert!(!split_tiles(px(302.), 8).large());
     }
 }

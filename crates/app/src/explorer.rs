@@ -160,6 +160,7 @@ pub(crate) use ops::{
 };
 #[cfg(test)]
 pub(crate) use ops::{changes_share_list, typing_problem};
+pub(crate) use view::backdrop_layer;
 pub(crate) use view::buttons::{caption_buttons, ghost_button, ghost_button_signal, view_segment};
 pub(crate) use view::cells::RENAME_MAX_LINES;
 pub(crate) use view::cells::date_cell;

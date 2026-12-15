@@ -1642,6 +1642,26 @@ const SHARED_STATE: &[(&str, &str)] = &[
         "workspace/tabghost.rs SHOWN",
         "a tab drag; GPUI refreshes the window on every move of a drag",
     ),
+    (
+        "backdrop.rs PICTURE",
+        "the decoded background image; every window is refreshed once it is ready",
+    ),
+    (
+        "workspace/pattern.rs SPEC",
+        "the frame pattern, set with the rest of the look, whose change redraws every window",
+    ),
+    (
+        "workspace/pattern.rs PAPERS",
+        "the papers of the window being drawn, laid out again each frame",
+    ),
+    (
+        "workspace/pattern.rs DRAWN",
+        "the pattern's tile, drawn again from SPEC when it no longer matches",
+    ),
+    (
+        "workspace/pattern.rs IMAGE",
+        "the pattern picture's tile; every window is refreshed once it is ready",
+    ),
 ];
 
 /// Every static in the app's code outside tests that can change at run time (interior
@@ -1785,11 +1805,6 @@ const NOT_DRAWN: &[(&str, &str)] = &[
     (
         "explorer/sizes.rs SizeCache",
         "folder sizes; results reach the lists through their own events",
-    ),
-    (
-        "explorer/view.rs BackdropHeld",
-        "whether the background image is held in memory; the image is drawn from the theme, \
-         not from this",
     ),
     (
         "platform/windows/folder_handler.rs Wishes",
@@ -2651,6 +2666,16 @@ const WINDOW_REFRESHES: &[(&str, usize, &str)] = &[
         1,
         "the hidden command for screenshot comparisons: drawing every window from nothing is \
          what it is for",
+    ),
+    (
+        "backdrop.rs",
+        1,
+        "the background image, decoded off the UI thread: every window may draw it",
+    ),
+    (
+        "workspace/pattern.rs",
+        1,
+        "the frame pattern's picture, decoded off the UI thread: every window draws it",
     ),
 ];
 

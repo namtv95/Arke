@@ -1120,6 +1120,29 @@ const FRAME_OVER_MICA_LIGHT: f32 = 0.35;
 /// Opacity of a tinted frame over Mica, in either theme: lighter, the material washes out the
 /// color.
 const TINTED_FRAME_OVER_MICA: f32 = 0.78;
+/// Paper chroma at full tint strength: the file list follows the tint a little more, still
+/// light enough to read on.
+const PAPER_TINT_CHROMA_FULL: f32 = 0.06;
+
+/// How much of the tint's own color the frame takes, in percent (0..=100): 0 is the hue only, at
+/// the theme's lightness and a little chroma; 100 is the color itself, opaque over the material.
+static TINT_STRENGTH: AtomicU32 = AtomicU32::new(0);
+
+/// Sets the tint's strength in percent (call before [`set_tint`], which works the colors out
+/// with it). Returns whether it changed.
+pub fn set_tint_strength(percent: u32) -> bool {
+    let percent = percent.min(100);
+    let changed = TINT_STRENGTH.swap(percent, Ordering::Relaxed) != percent;
+    if changed {
+        LOOK.fetch_add(1, Ordering::Relaxed);
+    }
+    changed
+}
+
+/// The tint's strength, 0..1.
+fn tint_strength() -> f32 {
+    TINT_STRENGTH.load(Ordering::Relaxed) as f32 / 100.
+}
 
 /// Tints the frame with the hue of `color` (`None` is neutral gray). Returns whether it changed.
 pub fn set_tint(color: Option<u32>) -> bool {
@@ -1137,7 +1160,7 @@ pub fn set_tint(color: Option<u32>) -> bool {
         None => [NO_ACCENT; 4],
         Some(rgb) => {
             let color = hex(rgb & 0x00ff_ffff);
-            let like = |base: Rgba| pack(tint_like(color, base, PAPER_TINT_CHROMA));
+            let like = |base: Rgba| pack(tint_like(color, base, paper_tint_chroma()));
             [
                 like(LIGHT.surface),
                 like(dark_palette().surface),
@@ -1166,7 +1189,7 @@ pub fn set_tint(color: Option<u32>) -> bool {
 pub fn paper_preview(color: Option<u32>) -> Rgba {
     let surface = p().surface;
     color.map_or(surface, |rgb| {
-        tint_like(hex(rgb & 0x00ff_ffff), surface, PAPER_TINT_CHROMA)
+        tint_like(hex(rgb & 0x00ff_ffff), surface, paper_tint_chroma())
     })
 }
 
@@ -1223,9 +1246,27 @@ pub fn mode_preview(dark: bool, gray: bool) -> ModePreview {
     }
 }
 
-/// Frame color: same lightness as the original ground (text contrast unchanged), with the hue and a little chroma of `color`.
+/// Frame color: same lightness as the original ground (text contrast unchanged), with the hue and a little chroma of `color`;
+/// with a tint strength, that much of the way to `color` itself, in lightness and chroma.
 fn tint_for(color: Rgba, palette: &Palette) -> Rgba {
-    tint_like(color, palette.ground, TINT_CHROMA)
+    tint_toward(color, palette.ground, TINT_CHROMA, tint_strength())
+}
+
+/// [`tint_like`], then `strength` (0..1) of the way to `color`'s own lightness and chroma.
+fn tint_toward(color: Rgba, base: Rgba, max_chroma: f32, strength: f32) -> Rgba {
+    let (own_lightness, own_chroma, hue) = to_oklch(color);
+    let (lightness, _, _) = to_oklch(base);
+    let chroma = own_chroma.min(max_chroma);
+    in_gamut(
+        lightness + (own_lightness - lightness) * strength,
+        chroma + (own_chroma - chroma) * strength,
+        hue,
+    )
+}
+
+/// The paper's chroma cap at the tint's strength.
+fn paper_tint_chroma() -> f32 {
+    PAPER_TINT_CHROMA + (PAPER_TINT_CHROMA_FULL - PAPER_TINT_CHROMA) * tint_strength()
 }
 
 /// The dark theme's overlay tinted with `color` the way the frame is ([`tint_for`]): the
@@ -1376,7 +1417,8 @@ pub fn frame() -> Rgba {
         base,
         over_material(
             if tinted() {
-                TINTED_FRAME_OVER_MICA
+                // Stronger tints cover the material more, up to opaque.
+                TINTED_FRAME_OVER_MICA + (1. - TINTED_FRAME_OVER_MICA) * tint_strength()
             } else if is_dark() {
                 dark_shade().frame_over_mica
             } else {
@@ -1407,7 +1449,9 @@ pub fn here_fill() -> Rgba {
     }
     let paper = paper();
     if !is_dark() {
-        return paper;
+        // Near-opaque white, a step above the favorite cards ([`tile_card`]), like Arc's
+        // active tab; the shadow ([`here_lift`]) lifts it off the frame.
+        return alpha(hex(WHITE), 0.97);
     }
     Rgba {
         a: paper.a,
@@ -1424,8 +1468,12 @@ const HERE_LIFT_DARK: f32 = 0.07;
 pub fn here_line() -> Rgba {
     if is_dark() {
         alpha(p().ink, 0.12)
-    } else {
+    } else if frame_is_paper() {
         line()
+    } else {
+        // The shadow ([`here_lift`]) draws the edge on a white highlight; a gray line around
+        // white reads as a pen stroke.
+        clear()
     }
 }
 
@@ -1640,6 +1688,99 @@ pub fn line_strong() -> Rgba {
 pub fn wash() -> Rgba {
     alpha(p().ink, p().a_wash)
 }
+// --- Sidebar highlights (Arc-like) ---
+//
+// On a light frame the sidebar lifts what it highlights toward white, as Arc does, instead of
+// darkening it with an ink wash: the favorite tiles are white cards, the current place a white
+// pill with a soft shadow, and the pointer a white veil. Where the frame is the paper already
+// (white on white would vanish) and in the dark theme, the ink washes stay.
+
+/// Whether the sidebar highlights with white (light theme on a frame that isn't the paper).
+fn lift_white() -> bool {
+    !is_dark() && !frame_is_paper()
+}
+
+/// Space between the favorite cards, as Arc spaces its pinned tabs.
+pub fn tile_gap() -> Pixels {
+    scaled_px(10.)
+}
+
+/// A favorite card's corner radius.
+pub fn r_tile() -> Pixels {
+    scaled_px(10.)
+}
+
+/// A favorite tile as a card: in the light theme a deeper shade of the frame, in its own hue, as
+/// Arc's pinned tabs are of the space's color; laid over the frame (its grain and the material
+/// show through). Faint white in the dark theme.
+pub fn tile_card() -> Rgba {
+    tile_shade(0.32)
+}
+
+/// [`tile_card`] under the pointer: deeper.
+pub fn tile_card_hover() -> Rgba {
+    tile_shade(0.5)
+}
+
+/// The frame's own color, darker and a little more colorful, at `amount` opacity (the dark
+/// theme: its ink, a little of it).
+fn tile_shade(amount: f32) -> Rgba {
+    if is_dark() {
+        return alpha(p().ink, amount * 0.25);
+    }
+    if frame_is_paper() {
+        return alpha(p().ink, amount * 0.15);
+    }
+    let (lightness, chroma, hue) = to_oklch(ground());
+    let more = if tinted() { 0.05 } else { 0.01 };
+    alpha(in_gamut(lightness - 0.18, chroma + more, hue), amount)
+}
+
+/// The shadow under a [`tile_card`]: a contact edge and a short, soft drop, so the card sits on
+/// the frame without a drawn border. Short (sigma 1 to 2, 1 px down): a longer one is cut off
+/// where a tile touches the edge of the scrolling sidebar (#220).
+pub fn card_lift() -> Vec<BoxShadow> {
+    if lift_white() {
+        vec![
+            light_edge(0.08, 1.),
+            drop_shadow(alpha(p().veil, 0.06), 1., 2.),
+        ]
+    } else {
+        Vec::new()
+    }
+}
+
+/// The shadow under the current place ([`here_fill`]): a step above [`card_lift`].
+pub fn here_lift() -> Vec<BoxShadow> {
+    if lift_white() {
+        vec![
+            light_edge(0.12, 1.),
+            drop_shadow(alpha(p().veil, 0.10), 1., 3.),
+        ]
+    } else {
+        Vec::new()
+    }
+}
+
+/// The current folder's row in the sidebar's lists (the tree, list entries): a white pill in the
+/// light theme, the neutral [`selection`] otherwise.
+pub fn sidebar_selection() -> Rgba {
+    if lift_white() {
+        alpha(hex(WHITE), 0.88)
+    } else {
+        selection()
+    }
+}
+
+/// A sidebar row under the pointer: a white veil in the light theme, the [`wash`] otherwise.
+pub fn sidebar_hover() -> Rgba {
+    if lift_white() {
+        alpha(hex(WHITE), 0.42)
+    } else {
+        wash()
+    }
+}
+
 /// Pressed: outlined, subtle and quiet buttons, icon buttons, menu rows, a toggle that is off.
 /// Also under the pointer where the light [`wash`] would vanish (icon buttons in a bar, subtle
 /// buttons), a toggle that is on, the row the arrow keys are on and an unfocused selection.
@@ -1718,17 +1859,21 @@ pub fn on_signal() -> Rgba {
 pub fn danger() -> Rgba {
     p().danger
 }
+/// Above this fraction used, a drive's usage bar turns yellow: it is getting full.
+pub const USAGE_WARN: f32 = 0.7;
 /// Above this fraction used, a drive's usage bar turns to the danger color.
 pub const USAGE_DANGER: f32 = 0.9;
-/// The fill of a drive's usage bar (the sidebar's and Home's): the accent, like other progress,
-/// red when nearly full. A gray bar left the accent nowhere on Home, so a new accent looked like it
-/// did nothing (#716).
+/// The fill of a drive's usage bar (the sidebar's and Home's), by how full it is, the same in
+/// both themes: green (#22C55E) with plenty free, yellow (#EAB308) above [`USAGE_WARN`], red
+/// (#EF4444) when nearly full (above [`USAGE_DANGER`]).
 pub fn usage_fill(used: f32) -> Rgba {
-    if used > USAGE_DANGER {
-        danger()
+    hex(if used > USAGE_DANGER {
+        0x00ef_4444
+    } else if used > USAGE_WARN {
+        0x00ea_b308
     } else {
-        signal()
-    }
+        0x0022_c55e
+    })
 }
 /// Error InfoBar fill; text on it stays `text()` (>= 10:1), only the icon uses `danger()`.
 pub fn danger_surface() -> Rgba {
@@ -2815,12 +2960,14 @@ mod tests {
         }
     }
 
-    /// A drive's usage bar wears the accent, and turns red only above 90% (the sidebar and Home
-    /// share it).
+    /// A drive's usage bar is green with plenty free, yellow above 70%, red above 90% (the
+    /// sidebar and Home share it).
     #[test]
-    fn usage_bar_is_the_accent_until_nearly_full() {
-        assert_eq!(pack(usage_fill(0.)), pack(signal()));
-        assert_eq!(pack(usage_fill(USAGE_DANGER)), pack(signal()));
-        assert_eq!(pack(usage_fill(0.95)), pack(danger()));
+    fn usage_bar_goes_green_yellow_red() {
+        assert_eq!(pack(usage_fill(0.)), 0x0022_c55e);
+        assert_eq!(pack(usage_fill(USAGE_WARN)), 0x0022_c55e);
+        assert_eq!(pack(usage_fill(0.8)), 0x00ea_b308);
+        assert_eq!(pack(usage_fill(USAGE_DANGER)), 0x00ea_b308);
+        assert_eq!(pack(usage_fill(0.95)), 0x00ef_4444);
     }
 }

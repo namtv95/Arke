@@ -225,6 +225,7 @@ impl Explorer {
                 });
             }
             C::OpenTerminal => self.open_terminal(&targets),
+            C::OpenTerminalCmd => self.open_terminal_cmd(&targets),
             C::Compress => self.start_compress(&targets, cx),
             C::MoveToNewFolder => self.move_into_new_folder(cx),
             C::CopyToPeer | C::MoveToPeer => self.transfer_to_peer(command == C::MoveToPeer, cx),
@@ -540,6 +541,15 @@ impl Explorer {
 
     /// Opens a terminal in the selected folder, or the current one if nothing is selected.
     pub(crate) fn open_terminal(&self, targets: &[(PathBuf, bool)]) {
+        self.open_terminal_in(targets, false);
+    }
+
+    /// [`Self::open_terminal`] with Command Prompt (cmd), in Windows Terminal when it is there.
+    pub(crate) fn open_terminal_cmd(&self, targets: &[(PathBuf, bool)]) {
+        self.open_terminal_in(targets, true);
+    }
+
+    fn open_terminal_in(&self, targets: &[(PathBuf, bool)], cmd: bool) {
         let dir = match targets.first() {
             Some((p, true)) => p.clone(),
             Some((_, false)) => return,
@@ -551,7 +561,12 @@ impl Explorer {
         let shell = Arc::clone(&self.services.shell);
         let tx = self.events_tx.clone();
         spawn_thread("terminal", move || {
-            if let Err(e) = shell.open_terminal(&dir) {
+            let opened = if cmd {
+                shell.run_in("cmd", &dir)
+            } else {
+                shell.open_terminal(&dir)
+            };
+            if let Err(e) = opened {
                 let _ = tx.send(AppEvent::Notice(Err(t!(
                     "error.terminal_failed",
                     error = e

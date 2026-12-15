@@ -110,7 +110,11 @@ impl Explorer {
         if self.columns_active() && event.position.x < self.marquee_origin().x {
             return;
         }
-        let additive = event.modifiers.control;
+        // Several items picked with the checkboxes stay picked: empty space then adds to them as
+        // with Ctrl, so a stray click beside the list doesn't drop them (Escape still clears). A
+        // single one is cleared as usual.
+        let picking = self.display.show_checkboxes && self.selection.len() >= 2;
+        let additive = event.modifiers.control || picking;
         // Click on empty space clears the selection, like Explorer.
         let base = if self.search.mode {
             self.search_marquee_base(additive)

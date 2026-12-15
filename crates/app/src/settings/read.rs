@@ -109,7 +109,8 @@ settings! {
         net_places_removed remote_places
         insecure_http dav_redirects place_names favorite_names favorite_files hidden_places sidebar_collapsed
         sidebar_peek sidebar_follow
-        layout_tip_seen font background_image background_opacity ui_scale sidebar_width
+        layout_tip_seen font background_image background_opacity frame_pattern_image
+        frame_pattern_opacity tint_strength ui_scale sidebar_width
         sidebar_split show_hidden show_extensions show_thumbnails network_thumbnails
         sort_descending default_icon_size remember_folder_views keep_running open_folders_in_arke
         win_e_opens_arke single_window swipe_nav fast_recycle fast_copy confirm_recycle
@@ -128,7 +129,7 @@ settings! {
         onboarding_done onboarding_offered;
     lenient:
         tab_layout tab_strip_place new_tab last_tab density search_default theme dark_shade accent
-        tint material copy_path_style start_location sort_by folders default_view nav_scope
+        tint material frame_pattern copy_path_style start_location sort_by folders default_view nav_scope
         language drag_default update_channel_choice group_by;
     sections:
         collapsed_sections hidden_sections;
