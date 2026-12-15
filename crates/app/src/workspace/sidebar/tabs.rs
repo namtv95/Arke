@@ -8,7 +8,7 @@ use gpui::{
 };
 use rust_i18n::t;
 
-use super::{Sidebar, here_layer, here_look};
+use super::{Sidebar, tab_here_layer, tab_here_look};
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
 use crate::components::{IconButton, IconButtonSize};
@@ -470,13 +470,13 @@ impl Sidebar {
             .cursor_pointer()
             // Slides from the old position after a reorder (the offset is relative).
             .relative()
-            // The active tab shares the paper surface with the list.
+            // The active tab in the accent color; the others on cards like the favorite tiles.
             .when(active, |d| {
                 // Drawn by the tab once its highlight has travelled here (#605).
                 let glide = &self.tabs_glide;
-                d.when(!glide.moving(), |d| d.child(here_layer()))
-                    .child(glide.mark(here_look()))
-                    .text_color(theme::text())
+                d.when(!glide.moving(), |d| d.child(tab_here_layer()))
+                    .child(glide.mark(tab_here_look()))
+                    .text_color(theme::on_signal())
             })
             // Asked for again in the background (middle click): fades out from the accent color.
             .when_some(tab.flash, |d, serial| {
@@ -493,8 +493,9 @@ impl Sidebar {
                 )
             })
             .when(!active, |d| {
-                d.text_color(theme::text_muted())
-                    .hover(|s| s.bg(theme::wash()).text_color(theme::text()))
+                d.bg(theme::tile_card())
+                    .text_color(theme::text())
+                    .hover(|s| s.bg(theme::tile_card_hover()))
             })
             // Dragging another tab over this one reorders live (workspace/tabdrag.rs); dropping on the right half
             // of the content area opens it side by side. Files dropped on a tab go into its current folder (#32).
@@ -565,7 +566,11 @@ impl Sidebar {
                     .path(icon.path())
                     .size(theme::icon())
                     .flex_none()
-                    .text_color(theme::text_muted())
+                    .text_color(if active {
+                        theme::on_signal()
+                    } else {
+                        theme::text_muted()
+                    })
                     .into_any_element(),
                 None => kind_icon(FileKind::Folder, theme::icon()),
             };

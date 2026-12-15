@@ -26,7 +26,8 @@ use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
 use crate::keynav::KeyStop as _;
 use crate::settings::{
-    Accent, DarkShade, Density, Material, Settings, SettingsStore, ThemeMode, Tint,
+    Accent, DarkShade, Density, FRAME_PATTERN_OPACITIES, FramePattern, Material, Settings,
+    SettingsStore, TINT_STRENGTHS, ThemeMode, Tint,
 };
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme;
@@ -138,6 +139,194 @@ pub(super) fn tint(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
             control,
         )
     }
+}
+
+/// A tint color of the user's own: a hue strip and the `#RRGGBB` code, as for the accent.
+pub(super) fn tint_custom(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
+    let code = crate::components::field(&p.panel.tint_input, p.window, cx)
+        .debug_selector(|| "tint-code".to_owned())
+        .w(crate::theme::scaled_px(96.))
+        .h(theme::h_ctl_sm())
+        .text_size(theme::fs_12());
+    sub_row(
+        t!("settings.tint_custom"),
+        div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap(theme::s_12())
+            .child(tint_hue_strip())
+            .child(code)
+            .into_any_element(),
+    )
+}
+
+/// Hue strip for the tint: 36 cells, click to tint the frame with that hue.
+fn tint_hue_strip() -> impl IntoElement {
+    div()
+        .flex()
+        .rounded(theme::R_FULL)
+        .overflow_hidden()
+        .children((0..HUE_STEPS).map(|ix| {
+            let color = theme::accent_from_hue(ix as f32 * HUE_STEP);
+            div()
+                .id(("tint-hue", ix))
+                .w(crate::theme::scaled_px(8.))
+                .h(crate::theme::scaled_px(16.))
+                .bg(theme::accent_preview(color))
+                .cursor_pointer()
+                .on_click(move |_, _, cx| set(cx, |s| s.tint = Tint::Color(color)))
+        }))
+}
+
+/// The tint's color, as the code field shows it: the color picked, or the accent's.
+pub(super) fn tint_color(s: &Settings) -> Option<u32> {
+    match s.tint {
+        Tint::Color(color) => Some(color),
+        Tint::Accent => Some(accent_color(s.accent)),
+        Tint::None | Tint::Paper | Tint::White => None,
+    }
+}
+
+/// The strength is shown while the frame is tinted with a color.
+pub(super) fn tint_strength_shown(p: &Page<'_>) -> bool {
+    matches!(p.s.tint, Tint::Accent | Tint::Color(_))
+}
+
+/// The tint's strengths: the hue only, then more of the color, up to the color itself.
+pub(super) fn tint_strength_options() -> Vec<(u8, Cow<'static, str>)> {
+    TINT_STRENGTHS
+        .iter()
+        .map(|&v| {
+            let label = match v {
+                0 => t!("settings.tint_strength_subtle"),
+                100 => t!("settings.tint_strength_full"),
+                _ => Cow::Owned(format!("{v}%")),
+            };
+            (v, label)
+        })
+        .collect()
+}
+
+/// How much of the tint's own color the frame takes.
+pub(super) fn tint_strength(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    let mut options = tint_strength_options();
+    let current = p.s.tint_strength;
+    if !options.iter().any(|(v, _)| *v == current) {
+        options.push((current, Cow::Owned(format!("{current}%"))));
+    }
+    sub_row_with(
+        t!("settings.tint_strength"),
+        Some(t!("settings.tint_strength_desc")),
+        choice(
+            "tint-strength",
+            &options,
+            current,
+            |st, v| st.tint_strength = v,
+            p.ui,
+        ),
+    )
+}
+
+/// The patterns over the sidebar and the top bar.
+pub(super) fn frame_pattern_options() -> [(FramePattern, Cow<'static, str>); 8] {
+    [
+        (FramePattern::None, t!("pattern.none")),
+        (FramePattern::Grain, t!("pattern.grain")),
+        (FramePattern::Dots, t!("pattern.dots")),
+        (FramePattern::Grid, t!("pattern.grid")),
+        (FramePattern::Diagonal, t!("pattern.diagonal")),
+        (FramePattern::Crosshatch, t!("pattern.crosshatch")),
+        (FramePattern::Checker, t!("pattern.checker")),
+        (FramePattern::Image, t!("pattern.image")),
+    ]
+}
+
+/// The pattern over the sidebar and the top bar: a line of the window background card.
+pub(super) fn frame_pattern(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    sub_row(
+        t!("settings.frame_pattern"),
+        choice(
+            "frame-pattern",
+            &frame_pattern_options(),
+            p.s.frame_pattern,
+            |st, v| st.frame_pattern = v,
+            p.ui,
+        ),
+    )
+}
+
+/// The pattern's picture and strength are shown while there is a pattern.
+pub(super) fn frame_pattern_shown(p: &Page<'_>) -> bool {
+    p.s.frame_pattern != FramePattern::None
+}
+
+/// The picture is shown while the pattern is a picture.
+pub(super) fn frame_pattern_image_shown(p: &Page<'_>) -> bool {
+    p.s.frame_pattern == FramePattern::Image
+}
+
+/// The picture's file name, or that there is none.
+pub(super) fn frame_pattern_image_label(s: &Settings) -> Cow<'static, str> {
+    s.frame_pattern_image
+        .as_ref()
+        .and_then(|p| p.file_name())
+        .map_or_else(
+            || t!("settings.frame_pattern_no_image"),
+            |name| Cow::Owned(name.to_string_lossy().into_owned()),
+        )
+}
+
+/// The picture the pattern repeats: its name and Browse.
+pub(super) fn frame_pattern_image(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
+    let browse = text_button(
+        "frame-pattern-browse",
+        t!("settings.browse"),
+        cx.listener(|_, _: &ClickEvent, _, cx| {
+            cx.emit(SettingsEvent::Browse(Browse::FramePatternImage));
+        }),
+    );
+    sub_row(
+        t!("settings.frame_pattern_image"),
+        div()
+            .flex()
+            .items_center()
+            .gap(theme::s_8())
+            .child(
+                div()
+                    .text_color(theme::text_muted())
+                    .child(frame_pattern_image_label(p.s).into_owned()),
+            )
+            .child(browse)
+            .into_any_element(),
+    )
+}
+
+/// The pattern's strengths, in percent.
+pub(super) fn frame_pattern_strength_options() -> Vec<(u8, Cow<'static, str>)> {
+    FRAME_PATTERN_OPACITIES
+        .iter()
+        .map(|&v| (v, Cow::Owned(format!("{v}%"))))
+        .collect()
+}
+
+/// How strong the pattern is.
+pub(super) fn frame_pattern_strength(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    let mut options = frame_pattern_strength_options();
+    let current = p.s.frame_pattern_opacity;
+    if !options.iter().any(|(v, _)| *v == current) {
+        options.push((current, Cow::Owned(format!("{current}%"))));
+    }
+    sub_row(
+        t!("settings.frame_pattern_strength"),
+        choice(
+            "frame-pattern-strength",
+            &options,
+            current,
+            |st, v| st.frame_pattern_opacity = v,
+            p.ui,
+        ),
+    )
 }
 
 /// The tints: none, the accent's, the file list's, a white file list, and each swatch color; a color set some other
@@ -956,9 +1145,46 @@ impl SettingsPanel {
         self.sync_accent_input(window, cx);
     }
 
+    /// The tint's hex input: a full six-digit value applies as soon as it is typed or pasted.
+    /// Enter and Esc return to the page.
+    pub(super) fn on_tint_input(
+        &mut self,
+        input: &Entity<TextInput>,
+        event: &InputEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let text = input.read(cx).committed_text();
+        let complete = text.trim().trim_start_matches('#').len() == 6;
+        if (complete || *event == InputEvent::Confirm)
+            && let Some(color) = Accent::parse_hex(&text)
+        {
+            set(cx, |s| {
+                if tint_color(s) != Some(color) {
+                    s.tint = Tint::Color(color);
+                }
+            });
+        }
+        if matches!(event, InputEvent::Confirm | InputEvent::Cancel) {
+            window.focus(&self.focus, cx);
+            self.sync_accent_input(window, cx);
+        }
+    }
+
     /// Keeps the hex input in sync when the accent changes elsewhere (swatches, hue strip). Left
     /// alone while focused. Runs whenever the settings change.
     pub(super) fn sync_accent_input(&mut self, window: &Window, cx: &mut Context<Self>) {
+        // The tint's code too, from the tint list or its hue strip.
+        let tint = self.tint_input.clone();
+        if !tint.focus_handle(cx).is_focused(window) {
+            let text = tint_color(&SettingsStore::global(cx).read(cx).settings)
+                .map_or_default(Accent::hex);
+            tint.update(cx, |input, cx| {
+                if input.text() != text {
+                    input.set_text(text, cx);
+                }
+            });
+        }
         // Settings changed: the background image may be a new one.
         self.sync_backdrop_thumb(cx);
         // Same for the background image path, which the clear button and image context menu can change.

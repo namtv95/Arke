@@ -660,6 +660,10 @@ impl Workspace {
                         .rounded(theme::r_paper())
                         .bg(theme::paper())
                         .shadow(theme::elev_2())
+                        // The frame pattern is not drawn under the paper (`workspace/pattern.rs`).
+                        .children(crate::workspace::pattern::paper_mark())
+                        // The background image, as under the file list.
+                        .children(crate::explorer::backdrop_layer())
                         .overflow_hidden()
                         .child(path_row)
                         .child(div().flex().flex_1().min_h_0().child(page.view.clone()))

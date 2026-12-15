@@ -827,16 +827,15 @@ fn the_recycle_bin_and_the_shelf_line_up_with_the_other_rows(cx: &mut TestAppCon
     }
     let heading = bounds(cx, "this-pc-header-icon").left();
 
-    // Under a list of favorites they keep the room of a tree's chevron, as before.
+    // Under a list of favorites the shelf keeps the room of a tree's chevron; the Recycle Bin
+    // stays at the bottom, above Settings.
     change(cx, |st| {
         st.set_hidden(SidebarSection::Favorites, false);
         st.pinned = vec![std::path::PathBuf::from(r"C:\")];
     });
     refresh(cx);
-    assert!(
-        bounds(cx, "recycle-icon").left() > heading,
-        "under the list"
-    );
+    assert!(bounds(cx, "shelf-icon").left() > heading, "under the list");
+    assert_eq!(bounds(cx, "recycle-icon").left(), heading, "at the bottom");
 }
 
 /// Network hides from its heading's menu and comes back from the sidebar's empty space (#387).

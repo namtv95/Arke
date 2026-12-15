@@ -608,6 +608,69 @@ pub(super) static ROWS: &[Row] = &[
     .sub()
     .words(&["sidebar color"])
     .holds(plain!(tint, |s| Cow::Owned(appearance::tint_label(s.tint)))),
+    // A tint color of the user's own (hue strip, code): the same setting as the list above it,
+    // which resets it.
+    Row::new(
+        (P::Appearance, G::Colors, 51),
+        "tint-custom",
+        "settings.tint_custom",
+        appearance::tint_custom,
+    )
+    .sub()
+    .words(&["custom color", "hex", "sidebar color"]),
+    Row::new(
+        (P::Appearance, G::Colors, 53),
+        "tint-strength",
+        "settings.tint_strength",
+        appearance::tint_strength,
+    )
+    .sub()
+    .when(appearance::tint_strength_shown)
+    .words(&["tint", "faded", "saturation", "vivid"])
+    .holds(plain!(tint_strength, |s| label_of(
+        &appearance::tint_strength_options(),
+        &s.tint_strength
+    ))),
+    // A pattern over the sidebar and the top bar (`workspace/pattern.rs`): which, its picture,
+    // how strong.
+    Row::new(
+        (P::Appearance, G::Colors, 56),
+        "frame-pattern",
+        "settings.frame_pattern",
+        appearance::frame_pattern,
+    )
+    .sub()
+    .words(&["pattern", "texture", "dots", "grid", "lines"])
+    .holds(plain!(frame_pattern, |s| label_of(
+        &appearance::frame_pattern_options(),
+        &s.frame_pattern
+    ))),
+    Row::new(
+        (P::Appearance, G::Colors, 57),
+        "frame-pattern-image",
+        "settings.frame_pattern_image",
+        appearance::frame_pattern_image,
+    )
+    .sub()
+    .when(appearance::frame_pattern_image_shown)
+    .words(&["pattern", "texture", "picture"])
+    .holds(plain!(
+        frame_pattern_image,
+        appearance::frame_pattern_image_label
+    )),
+    Row::new(
+        (P::Appearance, G::Colors, 58),
+        "frame-pattern-strength",
+        "settings.frame_pattern_strength",
+        appearance::frame_pattern_strength,
+    )
+    .sub()
+    .when(appearance::frame_pattern_shown)
+    .words(&["pattern", "opacity"])
+    .holds(plain!(frame_pattern_opacity, |s| Cow::Owned(format!(
+        "{}%",
+        s.frame_pattern_opacity
+    )))),
     Row::new(
         (P::Appearance, G::Colors, 60),
         "background",

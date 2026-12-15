@@ -41,6 +41,7 @@ mod nav;
 mod pages;
 mod palette_overlay;
 mod panes;
+pub(crate) mod pattern;
 pub(crate) mod pindrop;
 mod place_rename;
 mod rail;

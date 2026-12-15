@@ -5,11 +5,11 @@
 //! Details view has a select-all box in the header (all, some, none); grid view puts it top-left.
 
 use gpui::{
-    AnyElement, Context, MouseButton, MouseDownEvent, SharedString, Window, div, prelude::*, px,
-    svg,
+    AnyElement, Context, MouseButton, MouseDownEvent, Pixels, SharedString, Window, div,
+    prelude::*, px, svg,
 };
 
-use super::Explorer;
+use super::{Explorer, layout};
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
 use crate::theme;
@@ -67,12 +67,26 @@ impl Explorer {
     }
 
     /// Per-item checkbox. Always visible while something is selected, otherwise only on hover.
+    /// `row_height`: the checkbox of a row that tall, whose press area is the row's whole
+    /// checkbox strip: from the row's left edge to the item's icon, top to
+    /// bottom. A press a little off the box then still toggles it instead of falling on the row,
+    /// where it would select that item alone and drop the others. `None`: a tile's, 2px around.
     pub(super) fn item_checkbox(
         &self,
         ix: usize,
         selected: bool,
+        row_height: Option<Pixels>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let edge = px(2.);
+        let (left, right, edge) = match row_height {
+            Some(h) => (
+                layout::row_pad_l(),
+                layout::col_gap(),
+                ((h - theme::icon()) / 2.).max(edge),
+            ),
+            None => (edge, edge, edge),
+        };
         let picking = if self.search.mode {
             self.search_picked_some()
         } else {
@@ -84,8 +98,12 @@ impl Explorer {
             .a11y(gpui::Role::CheckBox, rust_i18n::t!("a11y.select_item"))
             .aria_toggled(crate::a11y::toggled(selected))
             .flex_none()
-            .p(px(2.))
-            .m(px(-2.))
+            .pl(left)
+            .pr(right)
+            .py(edge)
+            .ml(-left)
+            .mr(-right)
+            .my(-edge)
             .cursor_pointer()
             .child(
                 check_box(state, picking)

@@ -300,6 +300,8 @@ impl Sidebar {
                     }
                     pins_end = Some(items.len());
                 }
+                // At the bottom, above Settings (`render_sidebar_footer`), not among the sections.
+                Item::RecycleBin if !editing => {}
                 Item::RecycleBin => {
                     if recycle_hidden {
                         if editing {

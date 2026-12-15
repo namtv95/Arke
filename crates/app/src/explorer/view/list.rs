@@ -568,7 +568,7 @@ impl Explorer {
                 let check = self
                     .display
                     .show_checkboxes
-                    .then(|| self.item_checkbox(ix, is_selected, cx));
+                    .then(|| self.item_checkbox(ix, is_selected, Some(self.row_height()), cx));
                 // Where an input method's composition shows (`list_ime.rs`).
                 let ime_anchor = (focused && cursor == Some(ix)).then(|| self.ime_anchor_probe());
                 self.row_shell(ix, is_selected, is_cursor, focused, cx)
@@ -829,7 +829,7 @@ impl Explorer {
                 .absolute()
                 .top(theme::s_6())
                 .left(theme::s_6())
-                .child(self.item_checkbox(ix, is_selected, cx))
+                .child(self.item_checkbox(ix, is_selected, None, cx))
         })
     }
 
@@ -1481,7 +1481,7 @@ impl Explorer {
         let check = self
             .display
             .show_checkboxes
-            .then(|| self.item_checkbox(ix, is_selected, cx));
+            .then(|| self.item_checkbox(ix, is_selected, Some(self.row_height()), cx));
         self.row_shell(ix, is_selected, is_cursor, focused, cx)
             .a11y_item(ix, is_selected, cursor == Some(ix), || {
                 self.row_a11y_label(&name, entry, Some((hit, location.as_str())))

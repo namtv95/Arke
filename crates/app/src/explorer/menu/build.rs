@@ -676,6 +676,7 @@ impl Explorer {
                     None,
                     C::OpenTerminal,
                 ),
+                item(t!("menu.open_terminal_cmd"), None, C::OpenTerminalCmd),
                 MenuEntry::Separator,
                 item(pin_label(pinned), None, C::TogglePin),
                 // The folder's own, as Alt+Enter with nothing selected; Windows' would open
@@ -755,6 +756,7 @@ impl Explorer {
                 None,
                 C::OpenTerminal,
             ));
+            entries.push(item(t!("menu.open_terminal_cmd"), None, C::OpenTerminalCmd));
         }
         let name = path
             .file_name()
@@ -1224,7 +1226,7 @@ fn pref_key(entry: &MenuEntry) -> Option<&'static str> {
             C::OpenInNewTab => Some("new_tab"),
             C::OpenInNewWindow => Some("new_window"),
             C::TogglePin => Some("pin"),
-            C::OpenTerminal => Some("terminal"),
+            C::OpenTerminal | C::OpenTerminalCmd => Some("terminal"),
             C::Compress | C::ExtractToFolder | C::ExtractHere => Some("archive"),
             C::OpenWith(_) | C::OpenWithType(_) | C::ChooseApp => Some("open_with"),
             C::CopyPath => Some("copy_path"),
@@ -1278,6 +1280,7 @@ const fn local_only(command: &MenuCommand) -> bool {
     matches!(
         command,
         C::OpenTerminal
+            | C::OpenTerminalCmd
             | C::Compress
             | C::ExtractToFolder
             | C::ExtractHere

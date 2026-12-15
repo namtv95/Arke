@@ -115,6 +115,8 @@ impl Render for Workspace {
             .child(self.touch_hold.watch())
             // Under everything else.
             .children(super::grain::frame_layer())
+            // Over the frame, around the papers (`pattern.rs`).
+            .children(super::pattern::layer(cx))
             .when(
                 self.dividers.panes || self.dividers.sidebar,
                 gpui::Styled::cursor_col_resize,
