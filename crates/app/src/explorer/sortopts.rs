@@ -64,7 +64,7 @@ const fn folder_order_key(order: FolderOrder) -> &'static str {
 
 /// The columns offered, in the order of the Files app's menu and then the extra ones. Link target
 /// has nothing to sort by (see `Col::sort_column`).
-pub(super) const SORT_COLUMNS: [SortColumn; 8] = [
+pub(super) const SORT_COLUMNS: [SortColumn; 9] = [
     SortColumn::Name,
     SortColumn::Modified,
     SortColumn::Type,
@@ -73,6 +73,7 @@ pub(super) const SORT_COLUMNS: [SortColumn; 8] = [
     SortColumn::Extension,
     SortColumn::Attributes,
     SortColumn::Dimensions,
+    SortColumn::Random,
 ];
 
 /// The column's name, as its Details header shows it.
@@ -86,6 +87,7 @@ pub(super) fn column_label(column: SortColumn) -> Cow<'static, str> {
         SortColumn::Extension => t!("col.extension"),
         SortColumn::Attributes => crate::prefs::attributes_title(),
         SortColumn::Dimensions => t!("col.dimensions"),
+        SortColumn::Random => t!("col.random"),
     }
 }
 
@@ -100,7 +102,16 @@ const fn column_key(column: SortColumn) -> &'static str {
         SortColumn::Extension => "extension",
         SortColumn::Attributes => "attributes",
         SortColumn::Dimensions => "dimensions",
+        SortColumn::Random => "random",
     }
+}
+
+/// The ones of `columns` to group by: all but the shuffle.
+fn group_columns(columns: &[SortColumn]) -> impl Iterator<Item = SortColumn> {
+    columns
+        .iter()
+        .copied()
+        .filter(|column| *column != SortColumn::Random)
 }
 
 /// The flyout's choices in order: the `columns`, the directions and where folders go, then the
@@ -113,7 +124,7 @@ pub(super) fn sort_choices(columns: &[SortColumn]) -> Vec<Choice> {
         .chain([Choice::SortOrder(true), Choice::SortOrder(false)])
         .chain(FOLDER_ORDERS.map(Choice::FolderOrder))
         .chain([Choice::GroupOff, Choice::GroupBy(None)])
-        .chain(columns.iter().map(|column| Choice::GroupBy(Some(*column))))
+        .chain(group_columns(columns).map(|column| Choice::GroupBy(Some(column))))
         .chain([Choice::FoldersOwnGroup])
         .collect()
 }
@@ -141,7 +152,7 @@ impl SortOptions {
 }
 
 impl Explorer {
-    /// The columns this folder can be sorted and grouped by, in the order of [`SORT_COLUMNS`].
+    /// The columns this folder can be sorted by, in the order of [`SORT_COLUMNS`].
     /// A server lists no created time and no picture sizes (reading those would download every
     /// picture), so there they are left out of the flyout, the menus and the headers.
     pub(crate) fn sort_columns(&self) -> Vec<SortColumn> {
@@ -149,6 +160,11 @@ impl Explorer {
             .into_iter()
             .filter(|column| self.sort_offered(*column))
             .collect()
+    }
+
+    /// The columns this folder can be grouped by: [`Self::sort_columns`] but the shuffle.
+    pub(super) fn group_columns(&self) -> Vec<SortColumn> {
+        group_columns(&self.sort_columns()).collect()
     }
 
     /// Whether the folder can be sorted by `column` (see [`Self::sort_columns`]).
@@ -191,8 +207,16 @@ impl Explorer {
 
     /// A column picked in the flyout or the background menu: a plain click on its header (it
     /// starts in its own direction, further keys are dropped). The column already sorted by keeps
-    /// its direction, which Ascending and Descending set.
+    /// its direction, which Ascending and Descending set; Random picked again shuffles again.
     pub(super) fn pick_sort_column(&mut self, column: SortColumn, cx: &mut Context<Self>) {
+        if column == SortColumn::Random {
+            self.reshuffle();
+            if self.sort.column == column {
+                self.ensure_sorted(cx);
+                cx.notify();
+                return;
+            }
+        }
         if self.sort.column == column {
             return;
         }
@@ -448,7 +472,7 @@ impl Explorer {
             .into_any_element(),
             separator().into_any_element(),
         ];
-        rows.extend(self.sort_columns().into_iter().map(|column| {
+        rows.extend(self.group_columns().into_iter().map(|column| {
             choice_row(
                 ("group-by", column as usize).into(),
                 format!("group-by-{}", column_key(column)),

@@ -414,6 +414,8 @@ fn group_of(entry: &Entry, column: SortColumn, folders_apart: bool, today: Today
     }
     match column {
         SortColumn::Name => name_group(entry),
+        // Grouped as sorted: one group, a shuffle has no parts.
+        SortColumn::Random => t!("col.random").into_owned(),
         SortColumn::Modified => date_group(entry.modified, today),
         // By Dimensions too: pixel counts arrive in the background, so sections can't be made from
         // them without regrouping as they come; the sections are the pictures' types instead.

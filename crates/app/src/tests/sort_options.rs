@@ -192,6 +192,7 @@ fn the_background_menu_sorts_the_list(cx: &mut TestAppContext) {
                 t!("col.extension").into_owned(),
                 crate::prefs::attributes_title().into_owned(),
                 t!("col.dimensions").into_owned(),
+                t!("col.random").into_owned(),
                 "—".to_owned(),
                 t!("settings.ascending").into_owned(),
                 t!("settings.descending").into_owned(),
@@ -373,4 +374,73 @@ fn assert_drawn(cx: &mut VisualTestContext, id: &'static str) {
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
     assert!(cx.debug_bounds(id).is_some(), "{id} in the flyout");
+}
+
+/// Random shuffles a folder each time it is entered and when picked again. Refresh, Back and Up
+/// leave it as it was.
+#[gpui::test]
+fn random_shuffles_on_entering_and_keeps_the_order_on_the_way_back(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    let mut entries: Vec<_> = (0..40).map(|n| file(&format!("{n:02}.jpg"), 1)).collect();
+    entries.push(dir("sub"));
+    fs.insert_dir(r"C:\s", entries);
+    fs.insert_dir(r"C:\s\sub", vec![file("x.txt", 1)]);
+    fs.insert_dir(r"C:\other", vec![file("y.txt", 1)]);
+    let (view, cx) = setup(cx, fs, Arc::default(), r"C:\s");
+    wait_until(cx, &view, "load", loaded(r"C:\s"));
+    let by_name = view.update(cx, |v, _| names(v));
+    let go = |cx: &mut VisualTestContext, path: &'static str| {
+        view.update(cx, |v, cx| v.navigate(path.into(), NavKind::New, cx));
+        wait_until(cx, &view, path, loaded(path));
+    };
+    let settled = |cx: &mut VisualTestContext| {
+        wait_until(cx, &view, "sorted", |v| {
+            v.model
+                .as_ref()
+                .is_some_and(|m| m.sorted_by == v.list_sort())
+        });
+        view.update(cx, |v, _| names(v))
+    };
+
+    let pick = |cx: &mut VisualTestContext| {
+        open_sort_submenu(&view, cx);
+        run_command(
+            &view,
+            cx,
+            MenuCommand::SortBy(arke_core::SortColumn::Random),
+        );
+    };
+    pick(cx);
+    let first = settled(cx);
+    assert_ne!(first, by_name);
+    assert_eq!(first[0], "sub", "folders still lead");
+    pick(cx);
+    let second = settled(cx);
+    assert_ne!(second, first, "picked again");
+
+    view.update_in(cx, |v, window, cx| {
+        v.refresh(&crate::explorer::Refresh, window, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(settled(cx), second, "refreshed");
+
+    go(cx, r"C:\s\sub");
+    view.update_in(cx, |v, window, cx| {
+        v.go_back(&crate::explorer::GoBack, window, cx);
+    });
+    wait_until(cx, &view, "back", loaded(r"C:\s"));
+    assert_eq!(settled(cx), second, "back");
+
+    go(cx, r"C:\s\sub");
+    view.update_in(cx, |v, window, cx| {
+        v.go_up(&crate::explorer::GoUp, window, cx);
+    });
+    wait_until(cx, &view, "up", loaded(r"C:\s"));
+    assert_eq!(settled(cx), second, "up");
+
+    go(cx, r"C:\other");
+    go(cx, r"C:\s");
+    let third = settled(cx);
+    assert_eq!(third[0], "sub");
+    assert_ne!(third, second, "entered again");
 }

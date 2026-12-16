@@ -61,9 +61,9 @@ impl Explorer {
                 ViewMode::Columns | ViewMode::Photos | ViewMode::List
             )
         {
-            return self.sort;
+            return self.shuffled(self.sort);
         }
-        let mut spec = self.sort;
+        let mut spec = self.shuffled(self.sort);
         if grouping.folders_own {
             spec.mixed = false;
         }
