@@ -819,6 +819,7 @@ impl Explorer {
             .map_or_default(|n| n.to_string_lossy().into_owned());
         if single && !*is_dir && archive_kind(&name).is_some() {
             entries.push(MenuEntry::Separator);
+            entries.extend(extract_files_row());
             let folder = menu_name(&folder_name_for(&name));
             entries.push(item(
                 lab_with("extract_to", t!("menu.extract_to", name = folder), &folder),
@@ -833,6 +834,7 @@ impl Explorer {
         } else if !single && targets.iter().all(|(path, dir)| !dir && is_archive(path)) {
             // Several archives: each into a folder of its own, one after another (#407).
             entries.push(MenuEntry::Separator);
+            entries.extend(extract_files_row());
             entries.push(item(
                 lab("extract_each", t!("menu.extract_each")),
                 None,
@@ -1283,7 +1285,9 @@ fn pref_key(entry: &MenuEntry) -> Option<&'static str> {
             // The rows only a place's menu has (`workspace/sidebar/menu.rs`).
             C::Side(_, key) => key,
             C::OpenTerminal | C::OpenTerminalCmd => Some("terminal"),
-            C::ExtractToFolder | C::ExtractHere | C::ExtractAll => Some("extract"),
+            C::ExtractFiles | C::ExtractToFolder | C::ExtractHere | C::ExtractAll => {
+                Some("extract")
+            }
             C::Compress => Some("archive"),
             C::CopyToPeer | C::MoveToPeer => Some("panes"),
             C::GoToLinkTarget
@@ -1392,6 +1396,11 @@ pub(super) fn buttons_as_rows(
     out
 }
 
+/// "Extract files…": the dialog that picks the folder is Windows'.
+fn extract_files_row() -> Option<MenuEntry> {
+    cfg!(windows).then(|| item(t!("menu.extract_files"), None, MenuCommand::ExtractFiles))
+}
+
 /// Commands that need a file on this PC (Windows shell, other apps, archives, search index).
 const fn local_only(command: &MenuCommand) -> bool {
     use MenuCommand as C;
@@ -1400,6 +1409,7 @@ const fn local_only(command: &MenuCommand) -> bool {
         C::OpenTerminal
             | C::OpenTerminalCmd
             | C::Compress
+            | C::ExtractFiles
             | C::ExtractToFolder
             | C::ExtractHere
             | C::SetBackground

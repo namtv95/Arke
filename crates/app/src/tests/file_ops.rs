@@ -1002,6 +1002,66 @@ fn extract_zip_from_context_menu(cx: &mut TestAppContext) {
     );
 }
 
+/// "Extract files…" asks for a folder, starting beside the archive, and extracts into the one
+/// picked; cancelled, it extracts nothing.
+#[cfg(windows)]
+#[gpui::test]
+fn extract_files_goes_to_the_picked_folder(cx: &mut TestAppContext) {
+    use std::io::Write as _;
+    let tmp_dir = tempfile::tempdir().unwrap();
+    let sandbox = tmp_dir.path().join("from");
+    let picked = tmp_dir.path().join("picked");
+    std::fs::create_dir(&sandbox).unwrap();
+    std::fs::create_dir(&picked).unwrap();
+    let zip_path = sandbox.join("album.zip");
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(&zip_path).unwrap());
+    zip.start_file("photo.txt", zip::write::SimpleFileOptions::default())
+        .unwrap();
+    zip.write_all(b"one").unwrap();
+    zip.finish().unwrap();
+    let fs = FakeFs::new();
+    let dir_str = sandbox.to_string_lossy().into_owned();
+    fs.insert_dir(&dir_str, vec![file("album.zip", 1)]);
+    let shell = Arc::new(FakeShell::default());
+    let (view, cx) = setup(cx, fs, Arc::<FakeShell>::clone(&shell), &dir_str);
+    wait_until(cx, &view, "load", loaded(&dir_str));
+
+    shell.picks.lock().extend([None, Some(picked.clone())]);
+    let asked = |n: usize| {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while shell.pick_requests.lock().len() < n {
+            assert!(Instant::now() < deadline, "no dialog");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    };
+    right_click(&view, cx, Some(0));
+    run_command(&view, cx, MenuCommand::ExtractFiles);
+    asked(1);
+    cx.run_until_parked();
+    assert!(
+        view.update(cx, |v, _| v.archives.jobs.is_empty()),
+        "cancelled"
+    );
+    {
+        let requests = shell.pick_requests.lock();
+        assert!(requests[0].folders);
+        assert_eq!(requests[0].folder.as_deref(), Some(sandbox.as_path()));
+    }
+
+    right_click(&view, cx, Some(0));
+    run_command(&view, cx, MenuCommand::ExtractFiles);
+    asked(2);
+    wait_until(cx, &view, "extract", |v| {
+        v.archives.jobs.is_empty() && picked.join("photo.txt").exists()
+    });
+    assert_eq!(
+        std::fs::read_to_string(picked.join("photo.txt")).unwrap(),
+        "one"
+    );
+    assert!(!sandbox.join("photo.txt").exists());
+    assert!(!sandbox.join("album").exists());
+}
+
 /// An archive that is one folder named like itself doesn't end up as `album\album\` (#450).
 #[gpui::test]
 fn extract_single_top_level_folder_is_not_wrapped_again(cx: &mut TestAppContext) {

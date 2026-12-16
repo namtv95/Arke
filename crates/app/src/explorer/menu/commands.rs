@@ -12,6 +12,7 @@ use rust_i18n::t;
 
 use super::archive::is_archive;
 use super::{MenuCommand, open_with_list};
+use crate::archive_password::ExtractTo;
 use crate::explorer::ops::{
     CutFiles, DeleteFiles, DeletePermanently, NewFolder, PasteFiles, RenameFile,
 };
@@ -143,9 +144,22 @@ impl Explorer {
                 // Several selected: each in turn, in the order of the selection (#407).
                 for (path, dir) in &targets {
                     if !dir && is_archive(path) {
-                        self.extract_archive(path.clone(), command == C::ExtractHere, None, cx);
+                        let to = if command == C::ExtractHere {
+                            ExtractTo::Here
+                        } else {
+                            ExtractTo::NewFolder
+                        };
+                        self.extract_archive(path.clone(), to, None, cx);
                     }
                 }
+            }
+            C::ExtractFiles => {
+                let archives = targets
+                    .iter()
+                    .filter(|(path, dir)| !dir && is_archive(path))
+                    .map(|(path, _)| path.clone())
+                    .collect();
+                self.extract_to_picked(archives, window, cx);
             }
             C::Cut => self.cut_files(&CutFiles, window, cx),
             // The files' menu copies files, whatever text the preview has selected.

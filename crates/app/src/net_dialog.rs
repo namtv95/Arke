@@ -1204,6 +1204,7 @@ impl NetDialog {
             filter_name: t!("net.key_pick_filter").into_owned(),
             patterns: "*.*".to_owned(),
             folder,
+            folders: false,
         };
         let shell = Arc::clone(&self.shell);
         let owner = crate::explorer::Explorer::owner_from(window);
