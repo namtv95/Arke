@@ -68,7 +68,8 @@ use windows::core::{
 /// `System.FileExtension`, and Photos then gets no neighbors at all.
 const fn property(column: SortColumn) -> PROPERTYKEY {
     match column {
-        SortColumn::Name => PKEY_ItemNameDisplay,
+        // Nor a shuffle: the pictures beside one go by name.
+        SortColumn::Name | SortColumn::Random => PKEY_ItemNameDisplay,
         SortColumn::Modified => PKEY_DateModified,
         SortColumn::Created => PKEY_DateCreated,
         SortColumn::Type | SortColumn::Extension => PKEY_ItemTypeText,

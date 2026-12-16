@@ -57,6 +57,7 @@ struct Before {
     media: bool,
     picked: Picked,
     own: Picked,
+    shuffle: u32,
 }
 
 /// Per-folder view bookkeeping carried by a navigation that hasn't finished yet.
@@ -115,6 +116,8 @@ pub(super) struct State {
     /// The ones that are the folder's: what recording it keeps. Others than `picked` while the
     /// Columns view carries the tab's own through folders.
     own: Picked,
+    /// How the folder shown is shuffled when sorted by Random
+    pub(super) shuffle: super::shuffle::Shuffle,
 }
 
 /// The Settings defaults of a folder's view: sort, view, and the size icons come in.
@@ -141,6 +144,7 @@ impl State {
                 folders: None,
                 columns: None,
             },
+            shuffle: super::shuffle::Shuffle::new(),
         }
     }
 
@@ -176,6 +180,7 @@ const fn spec_of(view: FolderView, default: SortSpec) -> SortSpec {
         then: view.then,
         sections: None,
         group: None,
+        seed: 0,
     };
     match view.picked.folders {
         Some(order) => order.apply(spec),
@@ -236,7 +241,7 @@ impl Explorer {
             .pending
             .as_ref()
             .and_then(|p| p.folder_view.before)
-            .unwrap_or(Before {
+            .unwrap_or_else(|| Before {
                 sort: self.sort,
                 view: self.view_mode,
                 icons: self.icons.size,
@@ -245,7 +250,9 @@ impl Explorer {
                 media: self.folder_view.media,
                 picked: self.folder_view.picked,
                 own: self.folder_view.own,
+                shuffle: self.folder_view.shuffle.seed(),
             });
+        self.shuffle_on_navigate(path, kind);
         self.apply_folder_view(path, cx);
         PendingView {
             before: Some(before),
@@ -373,6 +380,7 @@ impl Explorer {
             state.media_check = false;
             state.picked = before.picked;
             state.own = before.own;
+            state.shuffle.restore(before.shuffle);
             self.sort = before.sort;
             self.set_icon_size(before.icons);
             self.set_view_mode(before.view, cx);

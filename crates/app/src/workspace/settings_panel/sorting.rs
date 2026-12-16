@@ -830,7 +830,8 @@ mod group_tests {
         assert_eq!(picks, group_picks(&SORT_COLUMNS));
         assert_eq!(&picks[..2], [GroupPick::Off, GroupPick::BySort]);
         assert_eq!(picks.last(), Some(&GroupPick::FoldersOwn));
-        for column in SORT_COLUMNS {
+        // Random orders nothing into groups, so it is not offered.
+        for column in SORT_COLUMNS.into_iter().filter(|c| *c != SortColumn::Random) {
             let times = picks
                 .iter()
                 .filter(|p| **p == GroupPick::By(column))

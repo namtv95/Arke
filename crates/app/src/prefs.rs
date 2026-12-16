@@ -332,8 +332,9 @@ const fn counts() -> (usize, usize, usize) {
 
 /// What a list can be sorted by, in the order the sort flyout, the menus and Settings offer it:
 /// `SortColumn`'s own.
-pub(crate) const SORT_COLUMNS: [SortColumn; counts().0] = {
-    let mut out = [SortColumn::Name; counts().0];
+/// Random, the last, has no column.
+pub(crate) const SORT_COLUMNS: [SortColumn; counts().0 + 1] = {
+    let mut out = [SortColumn::Random; counts().0 + 1];
     let mut at = 0;
     while at < Col::COUNT {
         if let Some(sort) = COLUMNS[at].sort {
@@ -344,7 +345,7 @@ pub(crate) const SORT_COLUMNS: [SortColumn; counts().0] = {
     out
 };
 
-/// The column of each of [`SORT_COLUMNS`].
+/// The column of each of [`SORT_COLUMNS`]; Name for Random, which has none.
 const SORTED: [Col; SORT_COLUMNS.len()] = {
     let mut out = [Col::Name; SORT_COLUMNS.len()];
     let mut at = 0;

@@ -103,12 +103,27 @@ const fn folder_order_key(order: FolderOrder) -> &'static str {
 
 /// The column's name, as its Details header shows it.
 pub(super) fn column_label(column: SortColumn) -> Cow<'static, str> {
+    // Random has no column of its own.
+    if matches!(column, SortColumn::Random) {
+        return t!("col.random");
+    }
     Col::of_sort(column).label()
 }
 
 /// Short stable name, for test selectors.
 const fn column_key(column: SortColumn) -> &'static str {
+    if matches!(column, SortColumn::Random) {
+        return "random";
+    }
     Col::of_sort(column).key()
+}
+
+/// The ones of `columns` to group by: all but the shuffle.
+fn group_columns(columns: &[SortColumn]) -> impl Iterator<Item = SortColumn> {
+    columns
+        .iter()
+        .copied()
+        .filter(|column| *column != SortColumn::Random)
 }
 
 /// One entry of the "Group by" list (#402, #995). The flyout, its keyboard order and Settings'
@@ -153,7 +168,7 @@ impl GroupPick {
 pub(crate) fn group_picks(columns: &[SortColumn]) -> Vec<GroupPick> {
     [GroupPick::Off, GroupPick::BySort]
         .into_iter()
-        .chain(columns.iter().copied().map(GroupPick::By))
+        .chain(group_columns(columns).map(GroupPick::By))
         .chain([GroupPick::FoldersOwn])
         .collect()
 }
@@ -353,6 +368,11 @@ impl Explorer {
             .into_iter()
             .filter(|column| self.sort_offered(*column))
             .collect()
+    }
+
+    /// The columns this folder can be grouped by: [`Self::sort_columns`] but the shuffle.
+    pub(super) fn group_columns(&self) -> Vec<SortColumn> {
+        group_columns(&self.sort_columns()).collect()
     }
 
     /// Whether the folder can be sorted by `column` (see [`Self::sort_columns`]).
@@ -584,6 +604,22 @@ impl Explorer {
     /// starts in its own direction, further keys are dropped). The column already sorted by turns
     /// the other way, as in both of File Explorer's Sort menus.
     pub(super) fn pick_sort_column(&mut self, column: SortColumn, cx: &mut Context<Self>) {
+        // Random picked again shuffles again. It has no direction of its own, so it keeps the one
+        // in use.
+        if column == SortColumn::Random {
+            self.reshuffle();
+            if self.sort.column == column {
+                self.ensure_sorted(cx);
+                cx.notify();
+                return;
+            }
+            let sort = SortSpec {
+                ascending: self.sort.ascending,
+                ..self.sort.toggled(column)
+            };
+            self.set_sort(sort, cx);
+            return;
+        }
         let sort = self.sort.toggled(column);
         self.set_sort(sort, cx);
     }
@@ -935,10 +971,11 @@ impl Explorer {
             }
         };
         let own = ChoiceRow::group(GroupPick::FoldersOwn);
-        let columns = columns_width(column_labels(offered), window);
+        let grouped: Vec<SortColumn> = group_columns(offered).collect();
+        let columns = columns_width(column_labels(&grouped), window);
         let width = panel_width(columns.max(box_width(&own.label, window)), SUBMENU_W);
         let room = width - around_rows();
-        let cells = offered
+        let cells = grouped
             .iter()
             .map(|column| ChoiceRow::group(GroupPick::By(*column)));
         // Where each is among them: `child_at`.
@@ -1060,7 +1097,8 @@ mod tests {
     #[test]
     fn the_flyout_and_settings_share_the_group_by_list() {
         let picks = group_picks(&SORT_COLUMNS);
-        assert_eq!(picks.len(), SORT_COLUMNS.len() + 3);
+        // Every column but Random, which has nothing to group by.
+        assert_eq!(picks.len(), SORT_COLUMNS.len() - 1 + 3);
         let grouping: Vec<Choice> = sort_choices(&SORT_COLUMNS, true)
             .into_iter()
             .filter(|c| matches!(c, Choice::GroupOff | Choice::GroupBy(_)))

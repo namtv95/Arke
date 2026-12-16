@@ -2103,7 +2103,7 @@ fn the_sort_flyouts_rows_and_submenu_work_from_the_keyboard(cx: &mut TestAppCont
     for _ in 0..columns.div_ceil(2) {
         cx.simulate_keystrokes("down");
     }
-    assert_eq!(read_focused(cx).1, t!("preview.duration"), "the last row");
+    assert_eq!(read_focused(cx).1, t!("col.random"), "the last row");
     cx.simulate_keystrokes("down");
     assert_eq!(read_focused(cx), radio(&none, true), "Down: the next row");
     cx.simulate_keystrokes("right right");
