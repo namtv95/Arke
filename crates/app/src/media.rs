@@ -89,6 +89,13 @@ const DISK_CAP: u64 = 256 * 1024 * 1024;
 /// Time per frame for decoding compressed thumbnails on the UI thread (the rest go to the loader).
 const SYNC_DECODE: Duration = Duration::from_millis(3);
 
+/// Threads decoding thumbnails: half of what the CPU runs at once, from 3 to 6. Decoding is nearly
+/// all the time a folder of photos takes to fill in; past 6 little is gained, and the rest of the
+/// app needs its share.
+fn thumbnail_threads() -> usize {
+    (std::thread::available_parallelism().map_or(4, std::num::NonZero::get) / 2).clamp(3, 6)
+}
+
 /// Thumbnails the background loader was asked for (tests).
 #[cfg(test)]
 pub(crate) static THUMBNAIL_LOADS: std::sync::atomic::AtomicUsize =
@@ -1278,7 +1285,7 @@ impl MediaStore {
             let tx = tx.clone();
             // The renderer GPUI draws SVG pictures with, so a thumbnail looks as the file does.
             let svg_renderer = cx.svg_renderer();
-            Loader::new("thumbnail", 3, move |key: &MediaKey| {
+            Loader::new("thumbnail", thumbnail_threads(), move |key: &MediaKey| {
                 if key.kind == MediaKind::Preview {
                     load_preview(fs.as_ref(), &turns, key, &tx);
                     return;
