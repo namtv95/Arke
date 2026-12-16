@@ -87,6 +87,7 @@ mod search_tokens;
 mod selection;
 mod selection_totals;
 mod shelf_ops;
+mod shuffle;
 pub(crate) mod similar;
 pub(crate) mod sizes;
 mod sort_filter;

@@ -2915,6 +2915,22 @@ archive.locked:
   it: Password necessaria
   pl: Wymaga hasła
   uk: Потрібен пароль
+col.random:
+  en: Random
+  zh-TW: 隨機
+  zh-CN: 随机
+  de: Zufällig
+  es: Aleatorio
+  pt-BR: Aleatório
+  ja: ランダム
+  ru: "Случайно"
+  fr: "Aléatoire"
+  ko: "무작위"
+  th: "สุ่ม"
+  vi: "Ngẫu nhiên"
+  it: "Casuale"
+  pl: "Losowo"
+  uk: "Випадково"
 col.sort_hint:
   en: "Shift+click to also sort by this"
   zh-TW: "Shift+按一下：同時依此排序"

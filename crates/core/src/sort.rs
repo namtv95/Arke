@@ -33,6 +33,9 @@ pub enum SortColumn {
     /// ([`SortSpec::sorted_with_extras`]). Anything without one comes last, whichever way the
     /// sort runs.
     Length,
+    /// No order: shuffled by [`SortSpec::seed`]. The place of an item comes from its name, so items
+    /// keep theirs while others come and go.
+    Random,
 }
 
 impl SortColumn {
@@ -42,7 +45,7 @@ impl SortColumn {
     pub const fn starts_ascending(self) -> bool {
         matches!(
             self,
-            Self::Name | Self::Type | Self::Extension | Self::Attributes
+            Self::Name | Self::Type | Self::Extension | Self::Attributes | Self::Random
         )
     }
 
@@ -93,6 +96,8 @@ pub struct SortSpec {
     /// column's order and the keys above order the items within each. `None` when not grouping,
     /// or grouping by the primary column (which needs no more than the sort, and `sections`).
     pub group: Option<GroupKey>,
+    /// Which shuffle [`SortColumn::Random`] gives; 0 for the other columns.
+    pub seed: u32,
 }
 
 /// Grouping by a column other than the sort's (#402).
@@ -130,7 +135,8 @@ impl GroupKey {
             | SortColumn::Extension
             | SortColumn::Attributes
             | SortColumn::Dimensions
-            | SortColumn::Length => GroupRank::Small(0),
+            | SortColumn::Length
+            | SortColumn::Random => GroupRank::Small(0),
         }
     }
 
@@ -148,6 +154,8 @@ impl GroupKey {
             SortColumn::Type | SortColumn::Dimensions | SortColumn::Length => type_cmp(a, b, types),
             SortColumn::Extension => a.extension().cmp(b.extension()),
             SortColumn::Attributes => a.attribute_letters().cmp(b.attribute_letters()),
+            // Nothing to group by: one group.
+            SortColumn::Random => Ordering::Equal,
             SortColumn::Name | SortColumn::Size | SortColumn::Modified | SortColumn::Created => {
                 ranks.0.cmp(&ranks.1)
             }
@@ -313,6 +321,7 @@ impl SortSpec {
             then: [None; MAX_SORT_KEYS - 1],
             sections: None,
             group: None,
+            seed: 0,
         }
     }
 
@@ -543,12 +552,28 @@ impl SortSpec {
                 _ => {}
             }
         }
-        let ord = directed_cmp(self.column, self.ascending, a, b, (sizes, pixels), types);
+        let ord = directed_cmp(
+            self.column,
+            self.ascending,
+            a,
+            b,
+            (sizes, pixels),
+            types,
+            self.seed,
+        );
         if ord != Ordering::Equal {
             return ord;
         }
         for key in self.then.iter().flatten() {
-            let ord = directed_cmp(key.column, key.ascending, a, b, (sizes, pixels), types);
+            let ord = directed_cmp(
+                key.column,
+                key.ascending,
+                a,
+                b,
+                (sizes, pixels),
+                types,
+                self.seed,
+            );
             if ord != Ordering::Equal {
                 return ord;
             }
@@ -794,6 +819,7 @@ fn directed_cmp(
     b: &Entry,
     values: ((u64, u64), (FromFile, FromFile)),
     types: &TypeKeys,
+    seed: u32,
 ) -> Ordering {
     if column == SortColumn::Length {
         let (read_a, read_b) = values.1;
@@ -806,7 +832,7 @@ fn directed_cmp(
             };
         }
     }
-    let ord = column_cmp(column, a, b, values, types);
+    let ord = column_cmp(column, a, b, values, types, seed);
     if ascending { ord } else { ord.reverse() }
 }
 
@@ -817,6 +843,7 @@ fn column_cmp(
     b: &Entry,
     ((size_a, size_b), (read_a, read_b)): ((u64, u64), (FromFile, FromFile)),
     types: &TypeKeys,
+    seed: u32,
 ) -> Ordering {
     match column {
         // Name is the final tiebreaker too; as a key it decides on its own.
@@ -832,7 +859,20 @@ fn column_cmp(
             .then_with(|| a.attributes_shown().cmp(b.attributes_shown())),
         SortColumn::Dimensions => read_a.pixels.cmp(&read_b.pixels),
         SortColumn::Length => read_a.millis.cmp(&read_b.millis),
+        SortColumn::Random => shuffle_key(&a.name, seed).cmp(&shuffle_key(&b.name, seed)),
     }
+}
+
+/// Where `name` goes in the shuffle `seed`: FNV-1a, then mixed so that names differing in their last
+/// characters only (`img_001`, `img_002`) land far apart.
+fn shuffle_key(name: &str, seed: u32) -> u64 {
+    let start = 0xcbf2_9ce4_8422_2325 ^ u64::from(seed).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    let mut h = name.bytes().fold(start, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+    });
+    h = (h ^ (h >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    h = (h ^ (h >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    h ^ (h >> 31)
 }
 
 /// Lowercased type texts, one per extension, frozen when a sort starts: the texts can change
@@ -1109,6 +1149,42 @@ mod tests {
     use super::*;
     use crate::entry::EntryKind;
     use crate::time::days_from_civil;
+
+    #[test]
+    fn random_shuffles_by_seed_and_keeps_every_place() {
+        let entry = |n: usize, kind| Entry::new(format!("img_{n:04}.jpg"), kind, 1, None, 0);
+        let mut v: Vec<Entry> = (0..500).map(|n| entry(n, EntryKind::File)).collect();
+        v.push(entry(900, EntryKind::Dir));
+        let names = |v: &[Entry]| v.iter().map(|e| e.name.to_string()).collect::<Vec<_>>();
+        let by = |seed| SortSpec {
+            seed,
+            ..SortSpec::by(SortColumn::Random, true, false)
+        };
+        let sorted = |seed, v: &[Entry]| {
+            let mut v = v.to_vec();
+            by(seed).sort(&mut v);
+            names(&v)
+        };
+        let one = sorted(1, &v);
+        assert_eq!(one[0], "img_0900.jpg", "folders still lead");
+        assert_eq!(one, sorted(1, &v), "the same shuffle every time");
+        assert_ne!(one, sorted(2, &v));
+        // Neighbors by name don't stay neighbors.
+        let beside = one.windows(2).filter(|w| {
+            let n = |s: &str| s[4..8].parse::<i32>().unwrap();
+            (n(&w[0]) - n(&w[1])).abs() == 1
+        });
+        assert!(beside.count() < 15);
+        // A file gone or new leaves the others in their order.
+        let fewer: Vec<Entry> = v
+            .iter()
+            .filter(|e| &*e.name != "img_0100.jpg")
+            .cloned()
+            .collect();
+        let mut rest = one;
+        rest.retain(|n| n != "img_0100.jpg");
+        assert_eq!(sorted(1, &fewer), rest);
+    }
 
     #[test]
     fn natural_order() {

@@ -624,7 +624,7 @@ impl Explorer {
             ),
             MenuEntry::Separator,
         ];
-        children.extend(self.sort_columns().into_iter().map(|column| {
+        children.extend(self.group_columns().into_iter().map(|column| {
             checked_item(
                 crate::explorer::sortopts::column_label(column),
                 None,

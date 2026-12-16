@@ -125,7 +125,7 @@ impl Explorer {
     /// group of their own keep them apart from files (#995). Not grouped, the sort as it is.
     pub(crate) fn list_sort(&self) -> SortSpec {
         grouped_sort(
-            self.sort,
+            self.shuffled(self.sort),
             self.view_mode,
             self.group_choice(),
             self.services.shell.as_ref(),
