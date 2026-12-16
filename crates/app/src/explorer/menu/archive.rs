@@ -239,6 +239,46 @@ impl Explorer {
             .filter(|folder| !arke_core::site::off_disk(folder))
     }
 
+    /// "Extract files…": asks for a folder, starting beside the archives, and extracts each of
+    /// `archives` into it, one after another, as Extract here does into the archive's own folder:
+    /// names taken there are asked about.
+    pub(super) fn extract_to_picked(
+        &mut self,
+        archives: Vec<PathBuf>,
+        window: &gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
+        let request = crate::shell::PickRequest {
+            folders: true,
+            title: t!("extract.pick_title").into_owned(),
+            folder: archives.first().and_then(|a| a.parent()).map(PathBuf::from),
+            ..Default::default()
+        };
+        let shell = Arc::clone(&self.services.shell);
+        let owner = Self::owner_from(window);
+        let (tx, rx) = flume::bounded(1);
+        spawn_thread("pick-extract-folder", move || {
+            let _ = tx.send(shell.pick_file(&request, owner));
+        });
+        cx.spawn(async move |this, cx| match rx.recv_async().await {
+            Ok(Ok(Some(parent))) => {
+                let _ = this.update(cx, |this, cx| {
+                    for archive in archives {
+                        let work = Extraction {
+                            archive,
+                            here: true,
+                            parent: parent.clone(),
+                        };
+                        this.run_extraction(work, None, None, cx);
+                    }
+                });
+            }
+            Ok(Err(err)) => log::warn!("folder dialog failed: {err}"),
+            _ => {}
+        })
+        .detach();
+    }
+
     /// "Extract to other pane" (#1501): each of the archives selected into a new folder of its
     /// own in the other pane's folder, one after another.
     pub(super) fn extract_to_peer(&mut self, targets: &[(PathBuf, bool)], cx: &mut Context<Self>) {

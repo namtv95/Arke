@@ -1773,6 +1773,24 @@ menu.ctrl_click:
   uk: Ctrl+клацання
   sk: Ctrl+kliknutie
   cs: Ctrl+kliknutí
+menu.extract_files:
+  en: "Extract files…"
+  zh-TW: "解壓縮檔案…"
+  zh-CN: "解压文件…"
+  de: "Dateien extrahieren…"
+  es: "Extraer archivos…"
+  pt-BR: "Extrair arquivos…"
+  ja: "ファイルを展開…"
+  ru: "Извлечь файлы…"
+  fr: "Extraire les fichiers…"
+  ko: "파일 압축 풀기…"
+  th: "แตกไฟล์ไปยัง…"
+  vi: "Giải nén tệp…"
+  it: "Estrai file…"
+  pl: "Wyodrębnij pliki…"
+  uk: "Видобути файли…"
+  sk: "Extrahovať súbory…"
+  cs: "Extrahovat soubory…"
 menu.extract_to:
   en: "Extract to “%{name}\\”"
   zh-TW: 解壓縮到「%{name}\」

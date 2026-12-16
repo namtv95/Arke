@@ -311,6 +311,8 @@ menu_entries! {
         entry("extract", Icon::Zip, &["menu.extract_here"]).row_only() => {
             C::ExtractToFolder => row("extract_to").label("menu.extract_to").no_glyph().local(),
             C::ExtractHere => row("extract_here").no_glyph().local(),
+            // "Extract files…": into a folder picked in Windows' dialog.
+            C::ExtractFiles => plain().label("menu.extract_files").no_glyph().local(),
             C::ExtractAll => plain().label("menu.extract_to"),
         }
         entry("archive", Icon::Zip, &["menu.compress"]) => {

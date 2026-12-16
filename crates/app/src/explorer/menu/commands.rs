@@ -171,6 +171,14 @@ impl Explorer {
                 }
             }
             C::ExtractToPeer => self.extract_to_peer(&targets, cx),
+            C::ExtractFiles => {
+                let archives = targets
+                    .iter()
+                    .filter(|(path, dir)| !dir && is_archive(path))
+                    .map(|(path, _)| path.clone())
+                    .collect();
+                self.extract_to_picked(archives, window, cx);
+            }
             C::CompressToPeer => self.compress_to_peer(&targets, cx),
             C::Cut => self.cut_files(&CutFiles, window, cx),
             // The files' menu copies files, whatever text the preview has selected.
