@@ -1352,6 +1352,18 @@ error.path:
   fr: "%{path} : %{error}"
   ko: "%{path}: %{error}"
   th: "%{path}: %{error}"
+extract.pick_title:
+  en: "Choose a folder to extract to"
+  zh-TW: "選擇解壓縮目的地資料夾"
+  zh-CN: "选择解压目标文件夹"
+  de: "Zielordner zum Extrahieren wählen"
+  es: "Elige la carpeta de destino"
+  pt-BR: "Escolha a pasta de destino"
+  ja: "展開先のフォルダーを選択"
+  ru: "Выберите папку для извлечения"
+  fr: "Choisir le dossier de destination"
+  ko: "압축을 풀 폴더 선택"
+  th: "เลือกโฟลเดอร์ปลายทาง"
 extract.failed:
   en: "Couldn't extract %{name}: %{error}"
   zh-TW: "無法解壓縮 %{name}：%{error}"

@@ -60,7 +60,7 @@ struct ArchivePasswordSlot {
     dialog: Entity<ArchivePasswordDialog>,
     view: Entity<Explorer>,
     archive: PathBuf,
-    here: bool,
+    to: crate::archive_password::ExtractTo,
     _events: Subscription,
 }
 
@@ -116,7 +116,7 @@ impl Workspace {
             dialog,
             view,
             archive: ask.archive,
-            here: ask.here,
+            to: ask.to,
             _events: events,
         });
         cx.notify();
@@ -137,7 +137,7 @@ impl Workspace {
             ArchivePasswordEvent::Submit(password) => {
                 let password = password.clone();
                 slot.view.update(cx, |v, cx| {
-                    v.extract_archive(slot.archive, slot.here, Some(password), cx);
+                    v.extract_archive(slot.archive, slot.to, Some(password), cx);
                 });
             }
             ArchivePasswordEvent::Closed => {
@@ -167,7 +167,7 @@ impl Workspace {
         let view = self.active_view().clone();
         let ask = PasswordAsk {
             archive,
-            here: false,
+            to: crate::archive_password::ExtractTo::NewFolder,
             wrong: false,
         };
         self.ask_password(&view, &ask, window, cx);

@@ -154,6 +154,8 @@ pub(crate) enum MenuCommand {
     OpenInNewTab,
     /// Folder: open it in the other side of a split tab, splitting the tab when it isn't.
     OpenInSplit,
+    /// Into a folder picked in a dialog.
+    ExtractFiles,
     ExtractToFolder,
     ExtractHere,
     Cut,

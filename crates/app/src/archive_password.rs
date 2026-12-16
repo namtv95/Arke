@@ -28,12 +28,22 @@ pub(crate) fn bind_keys(cx: &mut App) {
     )]);
 }
 
+/// Where an archive is extracted to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum ExtractTo {
+    /// A new folder next to it, named after it.
+    NewFolder,
+    /// The folder it is in.
+    Here,
+    /// This folder, which the user picked.
+    Folder(std::path::PathBuf),
+}
+
 /// An extraction that stopped for a password.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PasswordAsk {
     pub(crate) archive: std::path::PathBuf,
-    /// Into the folder the archive is in, not a new one.
-    pub(crate) here: bool,
+    pub(crate) to: ExtractTo,
     /// The last password didn't open it.
     pub(crate) wrong: bool,
 }

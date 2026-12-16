@@ -13,14 +13,15 @@ use gpui::Context;
 use parking_lot::Mutex;
 use rust_i18n::t;
 
+use crate::archive_password::ExtractTo;
 use crate::explorer::extract_undo::{self, ExtractUndo};
 use crate::explorer::{AppEvent, Explorer, ExplorerEvent, spawn_thread};
 use crate::shell::OpProgress;
 
 pub(crate) struct ExtractJob {
     pub(crate) name: String,
-    /// What is extracted, and whether into the folder it is in: asked again for its password.
-    archive: Option<(PathBuf, bool)>,
+    /// What is extracted, and where to: asked again for its password.
+    archive: Option<(PathBuf, ExtractTo)>,
     /// Compressing rather than extracting; changes the banner text.
     pub(crate) compress: bool,
     /// Progress center job. Cancelling sets its `cancel`; the progress center and banner share one
@@ -130,13 +131,49 @@ fn outcome(
 }
 
 impl Explorer {
-    /// Extracts `archive_path` into a new folder next to it, or `here`; `password` for a
+    /// "Extract files…": asks for a folder, starting in the one shown, and extracts `archives`
+    /// into it, one after another. Files already there are kept, as with Extract here.
+    pub(super) fn extract_to_picked(
+        &mut self,
+        archives: Vec<PathBuf>,
+        window: &gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
+        let request = crate::shell::PickRequest {
+            title: t!("extract.pick_title").into_owned(),
+            filter_name: String::new(),
+            patterns: String::new(),
+            folder: archives.first().and_then(|a| a.parent()).map(PathBuf::from),
+            folders: true,
+        };
+        let shell = Arc::clone(&self.services.shell);
+        let owner = Self::owner_from(window);
+        let (tx, rx) = flume::bounded(1);
+        spawn_thread("pick-extract-folder", move || {
+            let _ = tx.send(shell.pick_file(&request, owner));
+        });
+        cx.spawn(async move |this, cx| match rx.recv_async().await {
+            Ok(Ok(Some(folder))) => {
+                let _ = this.update(cx, |this, cx| {
+                    for archive in archives {
+                        let to = ExtractTo::Folder(folder.clone());
+                        this.extract_archive(archive, to, None, cx);
+                    }
+                });
+            }
+            Ok(Err(err)) => log::warn!("folder dialog failed: {err}"),
+            _ => {}
+        })
+        .detach();
+    }
+
+    /// Extracts `archive_path` to where `to` says; `password` for a
     /// protected zip or 7z (#346), asked for after a first try without one. Waits for this tab's
     /// extraction or compression running now, if any (#407).
     pub(crate) fn extract_archive(
         &mut self,
         archive_path: PathBuf,
-        here: bool,
+        to: ExtractTo,
         password: Option<String>,
         cx: &mut Context<Self>,
     ) {
@@ -146,16 +183,19 @@ impl Explorer {
         let (Some(kind), Some(model)) = (archive_kind(&name), self.model.as_ref()) else {
             return;
         };
-        let parent = model.path.clone();
+        let mut parent = model.path.clone();
         // Extracting into a new folder picks a unique name, among the items listed and the folders
         // the jobs before it will make. On a collision existing files still aren't overwritten.
-        let (dest, folder) = if here {
-            (parent.clone(), None)
-        } else {
+        let (dest, folder) = if to == ExtractTo::NewFolder {
             let taken = self.taken_names(&parent);
             let folder =
                 arke_core::path::unique_name(&folder_name_for(&name), |n| taken.contains(n));
             (parent.join(&folder), Some(folder))
+        } else {
+            if let ExtractTo::Folder(picked) = &to {
+                parent.clone_from(picked);
+            }
+            (parent.clone(), None)
         };
         let (job, ops) =
             crate::op_center::OpCenter::begin(cx, "op.extract", Some((name.clone(), 1)));
@@ -163,7 +203,7 @@ impl Explorer {
         self.queue_archive_job(
             ExtractJob {
                 name,
-                archive: Some((archive_path.clone(), here)),
+                archive: Some((archive_path.clone(), to)),
                 compress: false,
                 job,
                 ops,
@@ -446,16 +486,12 @@ impl Explorer {
         // failing. The try that stopped to ask isn't a job in the operation center.
         if let (Err(e), Some(job)) = (&result, &job)
             && needs_password(e)
-            && let Some((archive, here)) = job.archive.clone()
+            && let Some((archive, to)) = job.archive.clone()
         {
             crate::op_center::OpCenter::forget(cx, job.job);
             let wrong = matches!(e, archive::ArchiveError::WrongPassword);
             cx.emit(ExplorerEvent::ArchivePassword(
-                crate::archive_password::PasswordAsk {
-                    archive,
-                    here,
-                    wrong,
-                },
+                crate::archive_password::PasswordAsk { archive, to, wrong },
             ));
             cx.notify();
             return;
